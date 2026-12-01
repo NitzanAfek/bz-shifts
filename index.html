@@ -1657,7 +1657,7 @@ function viewAdmin(){
     const ws = W[0], post = aPost || teamPostFor(ws);
     const needed = 28 - core.length * 5;
     flo.forEach(n => { if (aCaps[n] == null) aCaps[n] = ADOC.owner ? (((ADOC.alloc || {})[n] || {})[TEAM_LABEL] || 0) : ((ADOC.caps || {})[n] || 0); });
-    const WK = weekFloaters(iso(ws)), allFlo = [...new Set([...flo, ...DIR.people.filter(p => p.type === "floater" && !p.left).map(p => p.n)])];
+    const WK = weekFloaters(iso(ws)), allFlo = [...new Set([...flo, ...DIR.people.filter(p => p.type === "floater" && !p.left).map(p => p.n), ...Object.keys(WK)])];   // 1.12: a core guard from another team who covers one day (נאור) shows here too
     const fTot = Object.values(WK).reduce((a, o) => a + fCap(o), 0);
     if (fOpen && !allFlo.includes(fOpen)) fOpen = "";
     const oo = fOpen ? (WK[fOpen] || {n: 0, days: []}) : null;
@@ -2090,7 +2090,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "52281c80969b";
+  const BUILD = "a9408fc3dbe4";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
