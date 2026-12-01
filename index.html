@@ -1515,9 +1515,14 @@ function schedule(ws, post, people, opt){
     people.forEach((p, pi) => { const x = st[pi];
       if (x.cnt > p.cap) { hard += 1000 * (x.cnt - p.cap); flags.push(`${p.n}: ${x.cnt} משמרות, מעל ${p.cap}`); }   // never traded for a filled slot
       if (p.prof.maxN != null && x.nt > p.prof.maxN) cost += 3 * (x.nt - p.prof.maxN);   // nights over his own maximum = like "prefer not"
-      const sl = x.sl.sort((a, b) => a.st - b.st); let prev = p.lastEnd, run = 0, prevN = -9;
+      const sl = x.sl.sort((a, b) => a.st - b.st); let prev = p.lastEnd, prevS = null, run = 0, prevN = -9; const R = p.rules || {};
       for (const s of sl) { const gap = s.st - prev;
-        if (gap < 8) { short++; cost += 10; flags.push(`${p.n}: רק ${Math.round(gap)} ש׳ מנוחה לפני ${DAYN[s.d]} ${SH[s.s]} (אין חלופה)`); }   // Nitzan, 20.11: avoid 6-hour rests as far as possible
+        // 1.12: back to back (12 hours straight) never happens. It is a rule, not a preference.
+        if (gap < 1) { hard++; flags.push(`${p.n}: משמרת כפולה, ${DAYN[s.d]} ${SH[s.s]} מיד אחרי המשמרת הקודמת`); }
+        else if (gap < 8 && !(R.noonAfterNight && prevS && prevS.s === 3 && s.s === 1 && s.d === prevS.d + 1)) { short++; cost += 10; flags.push(`${p.n}: רק ${Math.round(gap)} ש׳ מנוחה לפני ${DAYN[s.d]} ${SH[s.s]} (אין חלופה)`); }   // Nitzan, 20.11: avoid 6-hour rests as far as possible
+        // personal rule (Eliran, 1.12): he cannot sleep in the day, so after a night no evening shift the same day
+        if (R.noEveAfterNight && prevS && prevS.s === 3 && s.s === 2 && s.d === prevS.d + 1) { cost += 300; flags.push(`${p.n}: ערב אחרי לילה (כלל אישי)`); }
+        prevS = s;
         // 3 nights in a row is fine (Nitzan, 21.11): some guards prefer nights
         prev = s.en; }
       if (p.kind === "core" && x.cnt <= 4 && p.qRank === 0) cost -= 2;   // 3 days off for the first in line: minus 2
@@ -1616,6 +1621,7 @@ function viewAdmin(){
       const link = "";   // 23.11: no personal links in the interface
       return `<li class="grow"><div class="ghd"><button type="button" class="linkbtn" data-see="${esc(n)}">${esc(n)}</button><span class="gk">${kind}</span>${(g.push || []).length ? '<span title="התראות פעילות">🔔</span>' : ""}</div>
         <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(hasTpl, "תבנית") + chip(hasCons, "אילוצים " + dm(W[0])) : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
+        ${(ADOC.personal || {})[n] && (ADOC.personal[n].noEveAfterNight) ? `<p class="gnote">🌙 כלל אישי: אחרי לילה לא ערב באותו יום. צהריים מותר</p>` : ""}
         ${g.prof && g.prof.note ? `<p class="gnote">💬 ${esc(g.prof.note)}</p>` : ""}
         ${pend.length ? `<div class="gwarn"><span>חסימה קבועה רביעית ומעלה: <b>${lbl(pend)}</b></span><button class="mebtn" data-appr="${esc(n)}">אשר</button></div>` : ""}
         ${wpend.map(([w, ks, why]) => `<div class="gwarn"><span>שבוע ${dm(w)}, חסימה רביעית ומעלה: <b>${lbl(ks)}</b>${why ? ` · "${esc(why)}"` : ""}</span><button class="mebtn" data-apw="${esc(n)}|${iso(w)}">אשר</button></div>`).join("")}
@@ -1760,10 +1766,11 @@ function viewAdmin(){
       const prevSlots = +addDays(ws, -7) === +WEEKS.cur.base ? WEEKS.cur.slots : (WEEKS.next && +addDays(ws, -7) === +WEEKS.next.base ? WEEKS.next.slots : []);
       const lastEnd = n => { const m = prevSlots.filter(y => same(canonN(y.who), n)).map(y => (y.end - ws) / 36e5); return m.length ? Math.max(...m) : -99; };
       const WKF = weekFloaters(iso(ws));
-      const onlyDays = (n, cells) => { const o = WKF[n]; if (!o || !o.days.length) return cells;   // "שלישי בלבד": every other day is blocked
+      const onlyDays = (n, cells) => { const o = WKF[n]; if (o && o.cells) cells = Object.assign({}, cells, o.cells);   // 1.12: per-shift wishes for a guard from another team (נאור: שבת ערב או לילה)
+        if (!o || !o.days.length) return cells;   // "שלישי בלבד": every other day is blocked
         const c = Object.assign({}, cells); for (let d = 0; d < 7; d++) if (!o.days.includes(d)) for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; return c; };
       const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]),
-        shab: shabHist(n, ws), cells: kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), led: ledgerOf(n), lastEnd: lastEnd(n)}; };
+        shab: shabHist(n, ws), cells: kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
       const ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
       draft = schedule(ws, post, ppl);
       draft.pool = DIR.people.filter(p => p.type === "floater" && !p.left && !(WKF[p.n] || {}).n).map(p => ({n: p.n, cells: effCells(GDOCS[p.n] || {}, ws)}));
@@ -2090,7 +2097,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "a9408fc3dbe4";
+  const BUILD = "8502e07cd892";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
