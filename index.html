@@ -1939,12 +1939,21 @@ function drawDraft(){
     ${d.people.map(p => `<tr><th>${esc(p.n)}${p.kind === "floater" ? "<small>מתגבר</small>" : ""}</th><td>${p.cnt}</td><td>${p.nt}<small>${p.led.nt} ב־${LED.weeks.length} שב׳</small></td><td>${p.fri}</td><td>${p.sat}<small>${p.led.sat} ב־${LED.weeks.length} שב׳</small></td><td>${(o => `${o.off.length}<small>${o.off.map(d1).join(" ")}${o.asked.length ? `<br>ביקש: ${o.asked.map(dd => d1(dd) + (o.got.includes(dd) ? "✓" : "✗")).join(" ")}` : ""}</small>`)(offOf(d, d.people.indexOf(p)))}</td></tr>`).join("")}</tbody></table></div>`;
   t += `<h3 style="margin-top:8px">למה כל אחד קיבל את מה שקיבל</h3>${d.people.filter(p => p.cnt).map(p => `<p class="hint"><b>${esc(p.n)}:</b> ${p.pref ? `קיבל ${p.got.length} מתוך ${p.pref} "מעדיף". ` : ""}${p.broke.length ? `"מעדיף שלא" שנשבר: ${p.broke.join(", ")} (אין חלופה בלי לשבור חוק). ` : ""}לילות ב־${LED.weeks.length} שבועות: ${p.led.nt}. ${p.shabNow.length ? `שבת: ${p.shabNow.map(slotTxt).join(", ")}${p.shab && p.shab.ago != null ? ` (קודם: לפני ${p.shab.ago} שבועות)` : ""}.` : p.shab && p.shab.ago === 1 ? "לא בשבת, כי היה בשבוע שעבר." : ""}${p.kind === "core" ? (p.off >= 3 ? " 3 ימי חופש השבוע." : "") : " מתגבר."}${((GDOCS[p.n] || {}).prof || {}).note ? ` 💬 "${esc(GDOCS[p.n].prof.note)}"` : ""}</p>`).join("")}</details></div>`;
   const txt = draftText(d);
-  t += `<div class="card"><h3>טיוטה, לא פורסם</h3><div class="actions"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(txt)}">שלח בוואטסאפ</a><button type="button" class="btn sec" id="acp">העתק</button><button type="button" class="btn sec" id="asave">שמור טיוטה</button></div>
-    <p class="hint">שלב 0: הטיוטה לא מחליפה את הסידור של אלירן. משווים מולו שבועיים.</p></div>`;
+  const acc = ((ADOC.drafts || {})[d.ws] || {}).accepted;
+  t += `<div class="card"><div class="row"><h3>${acc ? "✓ הטיוטה התקבלה" : "טיוטה, עוד לא התקבלה"}</h3>${acc ? `<span class="pill ok">${dm(new Date(acc))} ${hhmm(new Date(acc))}</span>` : ""}</div>
+    ${acc ? `<p class="hint" style="margin:0">כל המשבצות נעולות. בנייה מחדש לא תשנה אותה. אפשר עדיין לשנות משבצת בודדת בלחיצה.</p>` : ""}
+    <div class="actions">${acc ? `<button type="button" class="btn sec" id="aunacc">בטל קבלה</button>` : `<button type="button" class="btn pri" id="aacc">✓ קבל את הטיוטה</button>`}<a class="btn wa" target="_blank" rel="noopener" href="${waLink(txt)}">שלח בוואטסאפ</a><button type="button" class="btn sec" id="acp">העתק</button></div></div>`;
   el.innerHTML = `<p class="hint" style="margin:0 0 6px">👆 לחיצה על משבצת: לקבוע מי שומר בה. השאר ייבנה מחדש סביב מה שקבעת.</p>` + t;
   el.querySelectorAll("[data-cell]").forEach(td => td.onclick = () => cellSheet(d, td.dataset.cell));
   document.getElementById("acp").onclick = () => copy(txt);
-  document.getElementById("asave").onclick = () => { ADOC.drafts = ADOC.drafts || {}; ADOC.drafts[d.ws] = {post: d.post, names: d.names, out: d.out, kpi: d.kpi, at: new Date().toISOString()}; saveAdmin(); };
+  // 1.12: accepting = keep this draft as is: saved, and every filled cell locked so a rebuild cannot move anyone
+  const aa = document.getElementById("aacc"); if (aa) aa.onclick = () => { const at = new Date().toISOString();
+    ADOC.drafts = ADOC.drafts || {}; ADOC.drafts[d.ws] = {post: d.post, names: d.names, out: d.out, kpi: d.kpi, at, accepted: at, by: me};
+    const L = (ADOC.locks = ADOC.locks || {})[d.ws] = Object.assign({}, (ADOC.locks || {})[d.ws] || {});
+    d.out.forEach((pi, i) => { const k = Math.floor(i / 4) + "-" + (i % 4); if (pi >= 0) L[k] = d.names[pi]; });
+    saveAdmin(); toast("הטיוטה התקבלה ונעולה"); drawDraft(); };
+  const au = document.getElementById("aunacc"); if (au) au.onclick = () => { if (ADOC.drafts && ADOC.drafts[d.ws]) delete ADOC.drafts[d.ws].accepted;
+    if (ADOC.locks) delete ADOC.locks[d.ws]; saveAdmin(); toast("הקבלה בוטלה. הטיוטה פתוחה לשינויים"); drawDraft(); };
 }
 
 // ---------- install bot: walks a guard through putting the app on the home screen ----------
@@ -2172,7 +2181,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "8159e22cf3f0";
+  const BUILD = "20c0337c5dcb";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
