@@ -161,6 +161,14 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
 @keyframes mflash{0%{transform:scale(1.03)}100%{transform:scale(1)}}.meter.flash{animation:mflash .35s ease-out}
 .msave{margin-inline-start:auto;font-size:12px}
 .gaps{border-color:var(--bad)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.tcol{display:grid;gap:4px;align-content:start;background:var(--soft);border-radius:10px;padding:8px}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}.trow select{width:auto;padding:2px 4px;font-size:12px}
+.fprow{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px}.fdays button{font:inherit;font-size:13px;padding:6px 2px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.fdays button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--card)}
+table.twk td.tap{cursor:pointer}table.twk td.lk{box-shadow:inset 0 0 0 2px var(--acc)}
+.clist{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:46vh;overflow:auto}
+.crow{font:inherit;text-align:start;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 10px;cursor:pointer;display:grid;gap:1px}
+.crow span{font-size:12px;color:var(--muted)}.crow.on{border-color:var(--acc);background:var(--accbg)}.crow.bad{opacity:.55}
 table.twk td.lv{background:var(--goodbg)}table.twk td.sw{background:var(--swapbg)}table.twk td.bad{background:var(--badbg);color:var(--bad)}
 table.twk td.fair{background:var(--soft);outline:2px dashed var(--acc);outline-offset:-3px}table.twk td small{display:block;font-size:10px;color:var(--acc)}
 table.twk tr.off td{font-size:11px;color:var(--muted)}table.twk .okd{color:var(--good);font-weight:700}table.twk .nod{color:var(--bad);font-weight:700}
@@ -1482,6 +1490,7 @@ function effCells(g, ws){
   return cells;
 }
 function schedule(ws, post, people, opt){
+  const LK = (opt && opt.locks) || {};   // 1.12: {slotIndex: personIndex | -1 (kept for a floater from another team)}
   // people: [{n, kind, cap, cells, prof, led, lastEnd}]
   const slots = []; for (let d = 0; d < 7; d++) for (let s = 0; s < 4; s++) slots.push({d, s, st: d*24 + START[s], en: d*24 + START[s] + 6, i: d*4 + s});
   people.forEach(p => p.cap = Math.min(5, p.cap));   // Nitzan, 22.11: nobody gets a 6th shift; an empty slot is shown as a gap instead
@@ -1495,6 +1504,7 @@ function schedule(ws, post, people, opt){
     const st = people.map(() => ({cnt: 0, nt: 0, fri: 0, sat: 0, vol: 0, days: new Set(), sl: []}));
     let hard = 0, cost = 0, short = 0; const flags = [];
     out.forEach((pi, i) => { const sl = slots[i];
+      if (pi < 0 && LK[i] === -1) { flags.push(`${DAYN[sl.d]} ${SH[sl.s]}: שמור למתגבר מצוות אחר`); return; }
       if (pi < 0) { hard++; if (SHAB.includes(sl.d + "-" + sl.s)) cost += 40; flags.push(`${DAYN[sl.d]} ${SH[sl.s]}: אין שומר`); return; }   // a gap goes to a weekday: floaters are easy to find there, Shabbat is the team's rotation
       const p = people[pi], x = st[pi], v = p.cells[sl.d + "-" + sl.s] || 0;
       if (v === 3) { hard++; flags.push(`${p.n}: ${DAYN[sl.d]} ${SH[sl.s]} על חסום`); }
@@ -1514,7 +1524,8 @@ function schedule(ws, post, people, opt){
       x.days.add(sl.d); x.cnt++; x.sl.push(sl); if (sl.s === 3) x.nt++; if (sl.d === 5) x.fri++; if ((sl.d === 5 && sl.s >= 2) || (sl.d === 6 && sl.s <= 2)) x.sat++; });
     people.forEach((p, pi) => { const x = st[pi];
       if (x.cnt > p.cap) { hard += 1000 * (x.cnt - p.cap); flags.push(`${p.n}: ${x.cnt} משמרות, מעל ${p.cap}`); }   // never traded for a filled slot
-      if (p.prof.maxN != null && x.nt > p.prof.maxN) cost += 3 * (x.nt - p.prof.maxN);   // nights over his own maximum = like "prefer not"
+      const mN = (p.rules || {}).maxN != null ? p.rules.maxN : p.prof.maxN;   // a lead's rule wins over the guard's own setting
+      if (mN != null && x.nt > mN) cost += ((p.rules || {}).maxN != null ? 50 : 3) * (x.nt - mN);   // nights over his own maximum = like "prefer not"
       const sl = x.sl.sort((a, b) => a.st - b.st); let prev = p.lastEnd, prevS = null, run = 0, prevN = -9; const R = p.rules || {};
       for (const s of sl) { const gap = s.st - prev;
         // 1.12: back to back (12 hours straight) never happens. It is a rule, not a preference.
@@ -1540,7 +1551,8 @@ function schedule(ws, post, people, opt){
   for (let run = 0; run < 120; run++) {
     const st = people.map(p => ({cnt: 0, days: new Set(), last: p.lastEnd, nt: p.led.nt}));
     const out = new Array(28).fill(-1);
-    for (const sl of order) {
+    for (const [k, v] of Object.entries(LK)) { out[+k] = v; if (v >= 0) { const sl = slots[+k]; st[v].cnt++; st[v].days.add(sl.d); if (sl.s === 3) st[v].nt++; } }
+    for (const sl of order) { if (LK[sl.i] != null) continue;
       const cand = people.map((p, i) => i).filter(i => ok(people[i], sl) && !st[i].days.has(sl.d) && st[i].cnt < people[i].cap);
       if (!cand.length) continue;
       const shabK = SHAB.includes(sl.d + "-" + sl.s), agoP = i => { const h = people[i].shab; return !shabK || !h ? 0 : h.ago === 1 ? 12 : h.ago === 2 ? 6 : 0; };
@@ -1550,8 +1562,8 @@ function schedule(ws, post, people, opt){
     const e = evaluate(out); if (!best || e.cost < best.cost) best = Object.assign(e, {out});
   }
   for (let it = 0; it < 6000; it++) {
-    const out = best.out.slice(), i = Math.floor(Math.random() * 28);
-    if (Math.random() < 0.5) { const j = Math.floor(Math.random() * 28); [out[i], out[j]] = [out[j], out[i]]; }
+    const out = best.out.slice(), i = Math.floor(Math.random() * 28); if (LK[i] != null) continue;
+    if (Math.random() < 0.5) { const j = Math.floor(Math.random() * 28); if (LK[j] != null) continue; [out[i], out[j]] = [out[j], out[i]]; }
     else out[i] = Math.floor(Math.random() * N);
     const e = evaluate(out); if (e.cost <= best.cost) best = Object.assign(e, {out});
   }
@@ -1582,12 +1594,15 @@ function draftText(d){
   if (fairSlots(d).length) t += `\n\n⚖ = אין מתנדב למשמרת שבת, שובץ לפי ספר ההוגנות (מי שהכי מזמן לא עשה שבת)`;
   return t;
 }
-let aWeek = 0, aPost = "", aCaps = {}, fOpen = "";
+let aWeek = 0, aPost = "", aCaps = {}, fOpen = "", fWeek = 0;
 // ADOC.wkFlo[weekIso][name] = {n: shifts, days: [0..6]} (empty days = any day). Before a week has entries, the
 // standing allocation (aCaps) is the default.
 function weekFloaters(wk){
   ADOC.wkFlo = ADOC.wkFlo || {};
-  if (!ADOC.wkFlo[wk]) { const o = {}; Object.entries(aCaps).forEach(([n, c]) => { if (c > 0) o[n] = {n: c, days: []}; }); return o; }
+  const plan = ADOC.owner ? Object.fromEntries(Object.entries(((ADOC.floatPlan || {})[wk]) || {}).filter(([, o]) => o.team === TEAM_LABEL).map(([n, o]) => [n, {n: Math.min(5, (o.days || []).length || 5), days: o.days || []}]))
+    : (((ADOC.floatPlanMine || {})[wk]) || {});
+  if (!ADOC.wkFlo[wk]) { const o = {}; Object.entries(aCaps).forEach(([n, c]) => { if (c > 0) o[n] = {n: c, days: []}; }); return Object.assign(o, plan); }
+  for (const [n, o] of Object.entries(plan)) if (!ADOC.wkFlo[wk][n]) ADOC.wkFlo[wk][n] = o;   // the lead's own edits win
   return ADOC.wkFlo[wk];
 }
 // 23.11: a floater's shifts = the days marked for him (one per day, max 5). Old entries from the +/- counter
@@ -1621,11 +1636,11 @@ function viewAdmin(){
       const link = "";   // 23.11: no personal links in the interface
       return `<li class="grow"><div class="ghd"><button type="button" class="linkbtn" data-see="${esc(n)}">${esc(n)}</button><span class="gk">${kind}</span>${(g.push || []).length ? '<span title="התראות פעילות">🔔</span>' : ""}</div>
         <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(hasTpl, "תבנית") + chip(hasCons, "אילוצים " + dm(W[0])) : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
-        ${(ADOC.personal || {})[n] && (ADOC.personal[n].noEveAfterNight) ? `<p class="gnote">🌙 כלל אישי: אחרי לילה לא ערב באותו יום. צהריים מותר</p>` : ""}
+        ${(() => { const R = (ADOC.personal || {})[n]; if (!R) return ""; const t = [R.noEveAfterNight ? "אחרי לילה לא ערב" : "", R.maxN != null ? `עד ${R.maxN} לילות` : "", R.note || ""].filter(Boolean); return t.length ? `<p class="gnote">🌙 ${t.map(esc).join(" · ")}</p>` : ""; })()}
         ${g.prof && g.prof.note ? `<p class="gnote">💬 ${esc(g.prof.note)}</p>` : ""}
         ${pend.length ? `<div class="gwarn"><span>חסימה קבועה רביעית ומעלה: <b>${lbl(pend)}</b></span><button class="mebtn" data-appr="${esc(n)}">אשר</button></div>` : ""}
         ${wpend.map(([w, ks, why]) => `<div class="gwarn"><span>שבוע ${dm(w)}, חסימה רביעית ומעלה: <b>${lbl(ks)}</b>${why ? ` · "${esc(why)}"` : ""}</span><button class="mebtn" data-apw="${esc(n)}|${iso(w)}">אשר</button></div>`).join("")}
-        <div class="gacts">${reoBtn.replace('class="cal', 'class="ga')}${link}<button class="ga dim" data-kind="${esc(n)}">${kind === "קבוע" ? "← מתגבר" : "← קבוע"}</button></div></li>`; };
+        <div class="gacts">${reoBtn.replace('class="cal', 'class="ga')}${link}<button class="ga" data-rule="${esc(n)}">כלל אישי</button><button class="ga dim" data-kind="${esc(n)}">${kind === "קבוע" ? "← מתגבר" : "← קבוע"}</button></div></li>`; };
     if (aWeek === 0 && adminWeeks().length > 1) h += `<div class="lockbar"><span>🔒 האילוצים ל־${dm(W[0])} נעולים</span><button type="button" class="ga" data-reopenall="1">פתח לכולם</button><button type="button" class="ga dim" data-reopenall="0">נעל</button></div>`;
 
     const TL = [...new Set(DIR.people.map(p => p.team).filter(Boolean))], AL = ADOC.alloc = ADOC.alloc || {};
@@ -1655,6 +1670,16 @@ function viewAdmin(){
           <span class="tags">${tags.map(t => `<i>${t}</i>`).join("")}</span></div>${p.name && DIR.people.some(x => x.n === p.name && !x.left) ? `<button type="button" class="ga dim" data-off="${esc(p.name)}">יצא מהמשימה</button>` : `<button type="button" class="ga dim" data-hideph="${esc(k)}">הסר מהרשימה</button>`}</li>`; }).join("")}
       </ul></div>
 
+      ${(() => { const TL = ["ניצן", "זהר", "חי", "שוקי"], ppl = DIR.people.filter(p => !p.left && ["core", "lead", "floater"].includes(p.type));
+        const TA = ADOC.teamAssign || {}, cur = p => TA[p.n] || (p.type === "floater" ? "מתגבר" : p.team || "מתגבר");
+        const AWk = adminWeeks(), fw = iso(AWk[Math.min(fWeek, AWk.length - 1)]), FP = ((ADOC.floatPlan = ADOC.floatPlan || {})[fw] = ADOC.floatPlan[fw] || {});
+        const flo2 = ppl.filter(p => cur(p) === "מתגבר").map(p => p.n);
+        return `<div class="card"><h3>צוותים</h3><p class="hint" style="margin:0">שינוי נכנס לכל האפליקציה תוך דקה.</p>
+          <div class="tgrid">${[...TL, "מתגבר"].map(t => `<div class="tcol"><b>${t === "מתגבר" ? "מתגברים" : "צוות " + t}</b>${ppl.filter(p => cur(p) === t).map(p => `<label class="trow"><span>${esc(shortName(p.n))}</span><select data-tassign="${esc(p.n)}">${[...TL, "מתגבר"].map(x => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select></label>`).join("") || '<span class="hint">אין</span>'}</div>`).join("")}</div></div>
+        <div class="card"><div class="row"><h3>מתגברים לשבוע</h3><div class="wkbar">${AWk.map((w, i) => `<button type="button" data-fweek="${i}" aria-pressed="${fWeek === i}">${dm(w)}</button>`).join("")}</div></div>
+          <p class="hint" style="margin:0">לאיזה צוות כל מתגבר הולך, ובאילו ימים. ראש הצוות רואה את זה אצלו בשיבוץ.</p>
+          ${flo2.map(n => { const o = FP[n] || {}; return `<div class="fprow"><b>${esc(shortName(n))}</b><div class="fdays" style="grid-template-columns:repeat(5,1fr)">${["—", ...TL].map(t => `<button type="button" data-fpt="${esc(n)}|${t}" aria-pressed="${(o.team || "—") === t}">${t}</button>`).join("")}</div>
+            ${o.team ? `<div class="fdays">${DAYN.map((dn, d) => `<button type="button" data-fpd="${esc(n)}|${d}" aria-pressed="${(o.days || []).includes(d)}">${dn.slice(0, 1)}׳</button>`).join("")}</div>` : ""}</div>`; }).join("")}</div>`; })()}
       <div class="card"><label class="f">הוסף שומר לרשימה<select id="addg"><option value="">בחר…</option>${DIR.people.filter(p => !p.left && !core.includes(p.n) && !flo.includes(p.n)).map(p => `<option>${esc(p.n)}</option>`).join("")}</select></label>
       <p class="hint">קבוע = 5 משמרות ו־2 ימי חופש. מתגבר = משלים את 28 המשמרות. "עוד לא מילא" אחרי שלישי 12:00 = כדאי תזכורת.</p></div>
       ${(() => { const out = DIR.people.filter(p => p.left).sort((a, b) => b.left.localeCompare(a.left)); return out.length ? `<div class="card"><details><summary class="hint" style="cursor:pointer">יצאו מהמשימה (${out.length})</summary>${out.map(p => `<p class="hint" style="margin:4px 0">${esc(p.n)} · מ־${esc(p.left.slice(8, 10) + "." + p.left.slice(5, 7))}</p>`).join("")}</details></div>` : ""; })()}
@@ -1672,7 +1697,8 @@ function viewAdmin(){
       <h3 style="margin:4px 0 0">מי מתגבר אותי השבוע?</h3>
       <div class="fpick">${allFlo.map(n => { const c = fCap(WK[n]); return `<button type="button" data-fpick="${esc(n)}" class="${c ? "has" : ""}" aria-pressed="${fOpen === n}">${esc(n)}${c ? ` · ${c}` : ""}</button>`; }).join("")}</div>
       ${oo ? `<div class="fopen"><b>באילו ימים ${esc(fOpen)} מתגבר אותי?</b><div class="fdays">${DAYN.map((dn, d) => `<button type="button" data-fd="${esc(fOpen)}|${d}" aria-pressed="${oo.days.includes(d)}">${dn}</button>`).join("")}</div>
-        <p class="hint" style="margin:0">כל יום מסומן = משמרת אחת שלו אצלך. השיבוץ בוחר את המשמרת באותו יום.</p></div>` : ""}
+        <b>באילו משמרות?</b><div class="fdays" style="grid-template-columns:repeat(4,1fr)">${SH.map((sn, si) => `<button type="button" data-fsh="${esc(fOpen)}|${si}" aria-pressed="${!oo.shifts || oo.shifts.includes(si)}">${sn}</button>`).join("")}</div>
+        <p class="hint" style="margin:0">כל יום מסומן = משמרת אחת שלו אצלך, רק במשמרות המסומנות.</p></div>` : ""}
       <button type="button" class="btn pri" id="arun">בנה טיוטה</button></div><div id="aout"></div>`;
   } else {
     // 23.11: one table, colored against the team average; Shabbat order first; the full board folded
@@ -1693,6 +1719,18 @@ function viewAdmin(){
   view.querySelectorAll("[data-mk]").forEach(b => b.onclick = async () => { b.textContent = "יוצר…"; try { await makeLink(b.dataset.mk); } catch(e) { toast("לא נוצר"); } viewAdmin(); });
   view.querySelectorAll("[data-cpl]").forEach(b => b.onclick = () => copy(linkFor(GDOCS[b.dataset.cpl].token)));
   view.querySelectorAll("[data-see]").forEach(b => b.onclick = () => guardSheet(b.dataset.see));
+  view.querySelectorAll("[data-rule]").forEach(b => b.onclick = () => ruleSheet(b.dataset.rule));
+  view.querySelectorAll("[data-tassign]").forEach(sel => sel.onchange = () => { const n = sel.dataset.tassign, t = sel.value;
+    (ADOC.teamAssign = ADOC.teamAssign || {})[n] = t;
+    if (ADOC.team) { const c = ADOC.team.core.filter(x => x !== n), f = ADOC.team.floaters.filter(x => x !== n);   // the owner's own team list follows at once
+      if (t === TEAM_LABEL) c.push(n); else if (t === "מתגבר") f.push(n); ADOC.team = {core: c, floaters: f}; }
+    saveAdmin(); toast(`${n} ← ${t === "מתגבר" ? "מתגברים" : "צוות " + t}`); viewAdmin(); });
+  view.querySelectorAll("[data-fweek]").forEach(b => b.onclick = () => { fWeek = +b.dataset.fweek; viewAdmin(); });
+  const fwk = () => iso(adminWeeks()[Math.min(fWeek, adminWeeks().length - 1)]);
+  view.querySelectorAll("[data-fpt]").forEach(b => b.onclick = () => { const [n, t] = b.dataset.fpt.split("|"), FP = ADOC.floatPlan[fwk()];
+    if (t === "—") delete FP[n]; else FP[n] = {team: t, days: (FP[n] || {}).days || []}; saveAdmin(); viewAdmin(); });
+  view.querySelectorAll("[data-fpd]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fpd.split("|"), o = ADOC.floatPlan[fwk()][n];
+    o.days = o.days.includes(+d) ? o.days.filter(x => x !== +d) : [...o.days, +d].sort(); saveAdmin(); viewAdmin(); });
   view.querySelectorAll("[data-hideph]").forEach(b => b.onclick = async () => { if (!confirm("להסיר את המספר הזה מרשימת השומרים?")) return;
     ADOC.hiddenPhones = ADOC.hiddenPhones || {}; ADOC.hiddenPhones[b.dataset.hideph] = new Date().toISOString().slice(0, 10); await saveAdmin(); viewAdmin(); });
   view.querySelectorAll("[data-off]").forEach(b => b.onclick = async () => { const n = b.dataset.off;
@@ -1757,6 +1795,7 @@ function viewAdmin(){
   view.querySelectorAll("[data-aw]").forEach(b => b.onclick = () => { aWeek = +b.dataset.aw; aPost = ""; draft = null; viewAdmin(); });
   const ap = document.getElementById("apost"); if (ap) ap.onchange = () => { aPost = ap.value; draft = null; };
   view.querySelectorAll("[data-cap]").forEach(i => i.oninput = () => { aCaps[i.dataset.cap] = Math.max(0, Math.min(5, +i.value || 0)); });
+  view.querySelectorAll("[data-fsh]").forEach(b => b.onclick = () => { const [n, si] = b.dataset.fsh.split("|"); setWeekFloater(iso(W[0]), n, o => { const cur = o.shifts || [0, 1, 2, 3]; o.shifts = cur.includes(+si) ? cur.filter(x => x !== +si) : [...cur, +si].sort(); if (!o.shifts.length) o.shifts = [+si]; }); });
   view.querySelectorAll("[data-fpick]").forEach(b => b.onclick = () => { fOpen = fOpen === b.dataset.fpick ? "" : b.dataset.fpick; viewAdmin(); });
   view.querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fd.split("|"); setWeekFloater(iso(W[0]), n, o => {
     o.days = o.days.includes(+d) ? o.days.filter(x => x !== +d) : [...o.days, +d].sort(); o.n = Math.min(5, o.days.length); }); });   // 23.11: one shift per marked day
@@ -1767,12 +1806,15 @@ function viewAdmin(){
       const lastEnd = n => { const m = prevSlots.filter(y => same(canonN(y.who), n)).map(y => (y.end - ws) / 36e5); return m.length ? Math.max(...m) : -99; };
       const WKF = weekFloaters(iso(ws));
       const onlyDays = (n, cells) => { const o = WKF[n]; if (o && o.cells) cells = Object.assign({}, cells, o.cells);   // 1.12: per-shift wishes for a guard from another team (נאור: שבת ערב או לילה)
+        if (o && o.shifts && o.shifts.length < 4) { cells = Object.assign({}, cells); for (const d of (o.days.length ? o.days : [0,1,2,3,4,5,6])) for (let s = 0; s < 4; s++) if (!o.shifts.includes(s)) cells[d + "-" + s] = 3; }
         if (!o || !o.days.length) return cells;   // "שלישי בלבד": every other day is blocked
         const c = Object.assign({}, cells); for (let d = 0; d < 7; d++) if (!o.days.includes(d)) for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; return c; };
       const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]),
         shab: shabHist(n, ws), cells: kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
       const ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
-      draft = schedule(ws, post, ppl);
+      const LKS = ((ADOC.locks || {})[iso(ws)]) || {}, locks = {};
+      for (const [k, n] of Object.entries(LKS)) { const [dd, s_] = k.split("-").map(Number), idx = n === "—" ? -1 : ppl.findIndex(p => same(p.n, n)); if (n === "—" || idx >= 0) locks[dd * 4 + s_] = idx; }
+      draft = schedule(ws, post, ppl, {locks});
       draft.pool = DIR.people.filter(p => p.type === "floater" && !p.left && !(WKF[p.n] || {}).n).map(p => ({n: p.n, cells: effCells(GDOCS[p.n] || {}, ws)}));
       drawDraft(); run.textContent = "בנה שוב (גרסה אחרת)"; }, 30); };
     if (draft) drawDraft(); }
@@ -1838,6 +1880,37 @@ function offOf(d, pi){ const p = d.people[pi], work = new Set(); d.out.forEach((
   const off = [0,1,2,3,4,5,6].filter(dd => !work.has(dd)), asked = [0,1,2,3,4,5,6].filter(dd => dayReq(p, dd));
   return {off, asked, got: asked.filter(dd => !work.has(dd)), denied: asked.filter(dd => work.has(dd))}; }
 const d1 = dd => DAYN[dd].slice(0, 1) + "׳";
+// 1.12: the lead's feedback = direct changes on the draft (no chat needed). A choice is locked and the rest is rebuilt.
+function cellSheet(d, k){
+  const [dd, s_] = k.split("-").map(Number), cur = d.out[dd * 4 + s_], L = (ADOC.locks = ADOC.locks || {})[d.ws] = (ADOC.locks[d.ws] || {});
+  const rows = d.people.map((p, i) => { const v = p.cells[k] || 0, sameDay = d.out.some((x, j) => x === i && Math.floor(j / 4) === dd && j !== dd * 4 + s_);
+    const why = v === 3 ? "חסום" : sameDay ? "כבר משובץ באותו יום" : p.cnt >= p.cap && i !== cur ? `כבר ${p.cnt}` : v === 2 ? "מעדיף שלא" : v === 1 ? "מעדיף" : "";
+    return {n: p.n, i, why, bad: v === 3 || sameDay || (p.cnt >= p.cap && i !== cur)}; }).sort((a, b) => a.bad - b.bad);
+  const sh = document.createElement("div"); sh.className = "sheet";
+  sh.innerHTML = `<div class="card"><h2>${DAYN[dd]} · ${SH[s_]}</h2><p class="hint" style="margin:0">מי ישמור כאן? הבחירה ננעלת, והשיבוץ נבנה מחדש סביבה.</p>
+    <div class="clist">${rows.map(r => `<button type="button" class="crow${r.i === cur ? " on" : ""}${r.bad ? " bad" : ""}" data-pick="${esc(r.n)}"><b>${esc(shortName(r.n))}</b><span>${r.i === cur ? "עכשיו כאן" : r.why}</span></button>`).join("")}</div>
+    <div class="actions"><button type="button" class="btn sec" data-pick="—">השאר למתגבר מצוות אחר</button>${L[k] ? `<button type="button" class="btn sec" data-pick="">בטל קביעה</button>` : ""}</div>
+    <button type="button" class="btn sec" id="cs_x">סגור</button></div>`;
+  document.body.appendChild(sh);
+  sh.querySelector("#cs_x").onclick = () => sh.remove(); sh.onclick = e => { if (e.target === sh) sh.remove(); };
+  sh.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { const v = b.dataset.pick; if (v) L[k] = v; else delete L[k];
+    sh.remove(); saveAdmin(); const run = document.getElementById("arun"); if (run) run.click(); });
+}
+// a personal rule a lead sets for one of his guards (Eliran's "no evening after a night"), saved with the team
+function ruleSheet(n){
+  ADOC.personal = ADOC.personal || {}; const R = ADOC.personal[n] = ADOC.personal[n] || {};
+  const sh = document.createElement("div"); sh.className = "sheet";
+  sh.innerHTML = `<div class="card"><h2>כללים אישיים · ${esc(n)}</h2><p class="hint" style="margin:0">השיבוץ והחלפות יתחשבו בהם. רק ראש הצוות רואה.</p>
+    <label class="opt"><div class="s"><b>אחרי לילה: לא ערב באותו יום</b><span>צהריים או לילה נוסף מותרים</span></div><input type="checkbox" id="r_ne" ${R.noEveAfterNight ? "checked" : ""}></label>
+    <label class="f">מקסימום לילות בשבוע<select id="r_mn"><option value="">לפי מה שהוא סימן</option>${[0,1,2,3,4].map(v => `<option${R.maxN === v ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+    <label class="f">הערה לעצמך<input id="r_nt" value="${esc(R.note || "")}" placeholder="למשל: לא ישן ביום"></label>
+    <button type="button" class="btn pri" id="r_ok">שמור</button><button type="button" class="btn sec" id="r_x">ביטול</button></div>`;
+  document.body.appendChild(sh);
+  sh.querySelector("#r_x").onclick = () => sh.remove();
+  sh.querySelector("#r_ok").onclick = () => { const ne = sh.querySelector("#r_ne").checked, mn = sh.querySelector("#r_mn").value, nt = sh.querySelector("#r_nt").value.trim();
+    ADOC.personal[n] = Object.assign({}, R, {noEveAfterNight: ne, noonAfterNight: ne, maxN: mn === "" ? null : +mn, note: nt});
+    if (!ne && mn === "" && !nt) delete ADOC.personal[n]; saveAdmin(); sh.remove(); viewAdmin(); };
+}
 function drawDraft(){
   const d = draft, ws = new Date(d.ws + "T00:00:00"), el = document.getElementById("aout"); if (!el) return;
   const FS = new Set(fairSlots(d).map(f => f.k));
@@ -1849,8 +1922,8 @@ function drawDraft(){
   t += `<div class="card flush"><div class="tw"><table class="twk"><thead><tr><th>${esc(d.post)}</th>${DAYN.map((x, dd) => `<th>${"אבגדהוש"[dd]}׳<small>${dm(addDays(ws, dd))}</small></th>`).join("")}</tr></thead><tbody>`;
   for (let s_ = 0; s_ < 4; s_++) {
     t += `<tr><th>${SH[s_]}<small>${["07-13","13-19","19-01","01-07"][s_]}</small></th>`;
-    for (let dd = 0; dd < 7; dd++) { const pi = d.out[dd*4 + s_], cl = cellCls(pi, dd, s_);
-      t += `<td class="${cl}">${pi < 0 ? "<b>חסר</b>" : esc(shortName(d.names[pi])) + (cl === "fair" ? "<small>⚖</small>" : "")}</td>`; }
+    for (let dd = 0; dd < 7; dd++) { const pi = d.out[dd*4 + s_], cl = cellCls(pi, dd, s_), lk = (((ADOC.locks || {})[d.ws]) || {})[dd + "-" + s_];
+      t += `<td class="${cl} tap${lk ? " lk" : ""}" data-cell="${dd}-${s_}">${pi < 0 ? (lk === "—" ? "<small>למתגבר</small>" : "<b>חסר</b>") : esc(shortName(d.names[pi])) + (cl === "fair" ? "<small>⚖</small>" : "")}${lk ? "<small>🔒</small>" : ""}</td>`; }
     t += `</tr>`;
   }
   t += `<tr class="off"><th>חופש</th>`;
@@ -1867,7 +1940,8 @@ function drawDraft(){
   const txt = draftText(d);
   t += `<div class="card"><h3>טיוטה, לא פורסם</h3><div class="actions"><a class="btn wa" target="_blank" rel="noopener" href="${waLink(txt)}">שלח בוואטסאפ</a><button type="button" class="btn sec" id="acp">העתק</button><button type="button" class="btn sec" id="asave">שמור טיוטה</button></div>
     <p class="hint">שלב 0: הטיוטה לא מחליפה את הסידור של אלירן. משווים מולו שבועיים.</p></div>`;
-  el.innerHTML = t;
+  el.innerHTML = `<p class="hint" style="margin:0 0 6px">👆 לחיצה על משבצת: לקבוע מי שומר בה. השאר ייבנה מחדש סביב מה שקבעת.</p>` + t;
+  el.querySelectorAll("[data-cell]").forEach(td => td.onclick = () => cellSheet(d, td.dataset.cell));
   document.getElementById("acp").onclick = () => copy(txt);
   document.getElementById("asave").onclick = () => { ADOC.drafts = ADOC.drafts || {}; ADOC.drafts[d.ws] = {post: d.post, names: d.names, out: d.out, kpi: d.kpi, at: new Date().toISOString()}; saveAdmin(); };
 }
@@ -2097,7 +2171,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "8502e07cd892";
+  const BUILD = "97826fd87874";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
