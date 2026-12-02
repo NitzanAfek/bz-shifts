@@ -92,6 +92,7 @@ td.sw small{color:var(--swap)}td.nt small{color:var(--note)}
 .cal{font-size:13px;color:var(--acc);text-decoration:none;white-space:nowrap;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats div{background:var(--soft);border-radius:10px;padding:10px 4px}
+.sugg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--accbg);font-size:14px}.sugg small{color:var(--muted);flex-basis:100%;line-height:1.35}
 .stats b{display:block;font-family:Rubik,Arial,sans-serif;font-size:24px}
 .stats span{font-size:12px;color:var(--muted)}
 .seg{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px}
@@ -976,14 +977,15 @@ function shabHist(n, ws){
     ks.filter(k => SHAB.includes(k)).forEach(k => { if (out.ago == null || ago < out.ago) out.ago = ago; if (out.agoSlot[k] == null || ago < out.agoSlot[k]) out.agoSlot[k] = ago; }); });
   return out;
 }
+const isGone = n => DIR.people.some(p => p.n === n && p.left);   // 2.12: a guard marked "left" drops out of every saved team list
 function teamCore(adm, team){
-  if (adm && adm.team && adm.team.core) return adm.team.core;
+  if (adm && adm.team && adm.team.core) return adm.team.core.filter(n => !isGone(n));
   const t = team || TEAM_LABEL;
   return DIR.people.filter(p => p.team === t && (p.type === "core" || p.type === "lead") && !p.left).map(p => p.n);
 }
 function teamFloaters(adm){
-  if (adm && adm.team && adm.team.floaters) return adm.team.floaters;
-  if (adm && !adm.owner) return adm.floaters || [];     // a team lead: the floaters the owner assigned to his team
+  if (adm && adm.team && adm.team.floaters) return adm.team.floaters.filter(n => !isGone(n));
+  if (adm && !adm.owner) return (adm.floaters || []).filter(n => !isGone(n));     // a team lead: the floaters the owner assigned to his team
   return DIR.people.filter(p => p.type === "floater" && !p.left).map(p => p.n);
 }
 function teamPostFor(ws){   // the post the team holds that week: last known post + the 4-week rotation
@@ -1669,15 +1671,17 @@ function viewAdmin(){
     const cnt = f => act.filter(([, p]) => f(p)).length;
     const ph = k => ("0" + k.split("@")[0].slice(3)).replace(/^(\d{3})(\d{3})(\d{4})$/, "$1-$2-$3");
     const names = DIR.people.map(p => p.n);
-    const sel = (k, cur) => `<select data-pn="${esc(k)}" style="padding:4px 6px;font-size:14px;width:auto;max-width:140px"><option value="">${cur ? "" : "? לא מזוהה"}</option>${names.map(n => `<option${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+    const sel = (k, cur) => `<select data-pn="${esc(k)}" style="padding:4px 6px;font-size:14px;width:auto;max-width:140px"><option value="">${cur ? "" : "? לא מזוהה"}</option>${(cur && !names.includes(cur) ? [cur, ...names] : names).map(n => `<option${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__new">+ שם חדש…</option></select>`;
+    // 2.12: an unknown number gets a suggested name from the group context (welcome message, his own forms and reports)
+    const sugHTML = (k, sg) => `<div class="sugg">💡 כנראה <b>${esc(sg.name)}</b>${sg.existing ? " (כבר ברשימה)" : " (שומר חדש)"}<button type="button" class="ga" data-sug="${esc(k)}">אשר</button><small>${sg.why.slice(0, 3).map(esc).join(" · ")}</small></div>`;
     const ok = v => v ? `<span style="color:var(--good);font-weight:700">✓</span>` : `<span style="color:var(--faint)">·</span>`;
     act.sort(([, a], [, b]) => (!!a.name - !!b.name) || a.name.localeCompare(b.name, "he"));
     h += `<div class="card"><div class="stats s4"><div><b>${act.length}</b><span>בקבוצות</span></div><div><b>${cnt(p => p.app)}</b><span>נרשמו לאפליקציה</span></div><div><b>${cnt(p => p.verified)}</b><span>אימתו טלפון</span></div><div><b>${cnt(p => p.cal)}</b><span>סנכרנו יומן</span></div></div>
-      <p class="hint">${ROSTER ? "כל מי שנמצא ב־4 קבוצות הבונקר, לפי מספר טלפון. מתעדכן לבד מהוואטסאפ. עודכן " + esc(ROSTER.updated.replace("T", " ")) + "." : "הרשימה עוד לא נבנתה."} "?" = מספר שהבוט לא זיהה: בחר שם והוא יתעדכן בריצה הבאה.</p></div>
+      <p class="hint">${ROSTER ? "כל מי שנמצא ב־4 קבוצות הבונקר, לפי מספר טלפון. מתעדכן לבד מהוואטסאפ. עודכן " + esc(ROSTER.updated.replace("T", " ")) + "." : "הרשימה עוד לא נבנתה."} "?" = מספר שהבוט לא זיהה: אשר את ההצעה 💡, בחר שם, או "+ שם חדש".</p></div>
       <div class="card flush"><ul class="list">
       ${act.map(([k, p]) => { const tags = [`${p.groups.length}/4 קבוצות`, p.app ? "✓ נרשם" : "", p.verified ? "✓ אימת" : "", p.seen ? "נכנס " + esc(p.seen.slice(8, 10) + "." + p.seen.slice(5, 7).replace(/^0/, "")) : "", p.cal ? "✓ יומן" : "", p.push ? "🔔" : ""].filter(Boolean);
         return `<li style="flex-wrap:wrap"><div class="s" style="min-width:0">${sel(k, p.name)}<span><bdi dir="ltr">${ph(k)}</bdi>${p.wa && p.wa !== p.name ? " · בוואטסאפ: " + esc(p.wa) : ""}</span>
-          <span class="tags">${tags.map(t => `<i>${t}</i>`).join("")}</span></div>${p.name && DIR.people.some(x => x.n === p.name && !x.left) ? `<button type="button" class="ga dim" data-off="${esc(p.name)}">יצא מהמשימה</button>` : `<button type="button" class="ga dim" data-hideph="${esc(k)}">הסר מהרשימה</button>`}</li>`; }).join("")}
+          <span class="tags">${tags.map(t => `<i>${t}</i>`).join("")}</span>${!p.name && p.suggest ? sugHTML(k, p.suggest) : ""}</div>${p.name && DIR.people.some(x => x.n === p.name && !x.left) ? `<button type="button" class="ga dim" data-off="${esc(p.name)}">יצא מהמשימה</button>` : `<button type="button" class="ga dim" data-hideph="${esc(k)}">הסר מהרשימה</button>`}</li>`; }).join("")}
       </ul></div>
 
       ${(() => { const TL = ["ניצן", "זהר", "חי", "שוקי"], ppl = DIR.people.filter(p => !p.left && ["core", "lead", "floater"].includes(p.type));
@@ -1791,7 +1795,16 @@ function viewAdmin(){
   view.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { const n = b.dataset.kind; ADOC.team = {core: teamCore(ADOC).slice(), floaters: teamFloaters(ADOC).slice()};
     if (ADOC.team.core.includes(n)) { ADOC.team.core = ADOC.team.core.filter(x => x !== n); ADOC.team.floaters.push(n); } else { ADOC.team.floaters = ADOC.team.floaters.filter(x => x !== n); ADOC.team.core.push(n); }
     saveAdmin(); viewAdmin(); });
+  const nameNumber = async (k, n) => {   // a directory name: link the phone; a new name: the Mac adds him to the guard list (new_people_sync)
+    n = (n || "").trim(); if (!n) return; ADOC.phoneNames = ADOC.phoneNames || {};
+    const known = DIR.people.find(p => p.n === n || (p.a || []).includes(n));
+    if (known) n = known.n; else { ADOC.newPeople = ADOC.newPeople || {}; ADOC.newPeople[n] = {ph: k, type: "floater", at: new Date().toISOString().slice(0, 10)}; }
+    ADOC.phoneNames[k] = n; if (ROSTER && ROSTER.people[k]) { ROSTER.people[k].name = n; delete ROSTER.people[k].suggest; }
+    await saveAdmin(); toast(known ? "נשמר" : `${n} נוסף כמתגבר. יופיע בכל הרשימות תוך דקה`); viewAdmin(); };
+  view.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => { const k = b.dataset.sug, sg = ((ROSTER.people[k] || {}).suggest) || {}; nameNumber(k, sg.name); });
   view.querySelectorAll("[data-pn]").forEach(sl => sl.onchange = async () => { ADOC.phoneNames = ADOC.phoneNames || {};
+    if (sl.value === "__new") { const p = (ROSTER && ROSTER.people[sl.dataset.pn]) || {}, n = prompt("שם מלא של השומר", (p.suggest || {}).name || p.wa || "");
+      if (n && n.trim()) return nameNumber(sl.dataset.pn, n); sl.value = p.name || ""; return; }
     if (sl.value) ADOC.phoneNames[sl.dataset.pn] = sl.value; else delete ADOC.phoneNames[sl.dataset.pn];
     if (ROSTER && ROSTER.people[sl.dataset.pn]) ROSTER.people[sl.dataset.pn].name = sl.value;
     await saveAdmin(); toast("נשמר. הבוט יעדכן את הרשימה בריצה הבאה"); });
@@ -2191,7 +2204,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "42bd6077a465";
+  const BUILD = "dc1f6335b1d2";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
