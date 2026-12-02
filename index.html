@@ -1611,14 +1611,24 @@ const fCap = o => !o ? 0 : (o.days && o.days.length ? Math.min(5, o.days.length)
 let wkfT = null;
 function setWeekFloater(wk, n, f){ const cur = weekFloaters(wk); ADOC.wkFlo[wk] = cur; const o = cur[n] = cur[n] || {n: 0, days: []}; f(o);
   o.n = Math.max(0, Math.min(5, o.n)); if (!o.n) delete cur[n]; draft = null; clearTimeout(wkfT); wkfT = setTimeout(saveAdmin, 700); viewAdmin(); }
+// 2.12: a lead must see when the bot is cut off from WhatsApp (swaps in the group are not read meanwhile)
+let HBS = null, hbsAt = 0;
+async function waBanner(){
+  if (Date.now() - hbsAt > 120000) { hbsAt = Date.now(); try { HBS = await fsGet("guards/bz-bot-heartbeat-status"); } catch(e) {} }
+  const h = HBS; if (!h) return "";
+  const stale = Date.now() - Date.parse(h.at || 0) > 15 * 60e3, down = h.wa === "down" && (!h.waOpenAt || Date.now() - Date.parse(h.waOpenAt) > 20 * 60e3);
+  if (!stale && !down) return "";
+  return `<div class="alert bad"><b>${stale ? "הבוט כבוי" : "הבוט מנותק מוואטסאפ"}${h.waOpenAt ? " מאז " + dm(new Date(h.waOpenAt)) + " " + hhmm(new Date(h.waOpenAt)) : ""}.</b> החלפות ודיווחים מהקבוצות לא נקלטים עד שיתחבר. ניצן מקבל התראה.</div>`;
+}
 function viewAdmin(){
+  waBanner().then(b => { const el = document.getElementById("waban"); if (el) el.innerHTML = b; });
   if (!FBC) { view.innerHTML = `<div class="card"><h2>שיבוץ</h2><div class="alert bad">השרת עוד לא מחובר.</div></div>`; return; }
   if (aState === "idle" || aState === "loading") { view.innerHTML = `<div class="card"><p class="hint">טוען את נתוני הצוות…</p></div>`; loadAdmin(); return; }
   if (aState === "error") { view.innerHTML = `<div class="card"><div class="alert bad">אין חיבור לשרת. <button class="mebtn" id="aretry">נסה שוב</button></div></div>`; document.getElementById("aretry").onclick = () => { aState = "idle"; viewAdmin(); }; return; }
   const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ["fair", "הוגנות"], ...(ADOC.owner ? [["pool", "שומרים"]] : [])];
   if ((aTab === "pool" && !ADOC.owner) || aTab === "sos") aTab = "team";
   // 23.11 (Nitzan: simple, minimum scrolling): one compact strip instead of a title card
-  let h = `<div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-at="${k}" aria-selected="${aTab === k}">${l}</button>`).join("")}</div>
+  let h = `<div id="waban"></div><div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-at="${k}" aria-selected="${aTab === k}">${l}</button>`).join("")}</div>
     ${aTab !== "pool" && adminWeeks().length > 1 ? `<div class="wkbar"><span>צוות ${esc(TEAM_LABEL)} · שבוע</span>${adminWeeks().map((w, i) => `<button type="button" data-aw="${i}" aria-pressed="${aWeek === i}">${dm(w)} ${i === 0 ? "🔒" : consOpen(w) ? "✏️" : "⏳"}</button>`).join("")}</div>` : ""}`;
   const AW = adminWeeks(); if (aWeek >= AW.length) aWeek = 0;
   const core = teamCore(ADOC), flo = teamFloaters(ADOC), W = [AW[aWeek]]; AWS = W[0];
@@ -2122,7 +2132,7 @@ async function viewInbox(){
   for (const W of [WEEKS.cur, WEEKS.next].filter(Boolean)) { const tp = teamPosts(W.P)[team]; if (!tp) continue;
     tp.rows.slice(0, 4).forEach((row, s_) => row[2].forEach((c, d) => { const t = nameOf(c), st = slotTime(tp.name, d, s_), end = new Date(W.base.getFullYear(), W.base.getMonth(), W.base.getDate() + d, START[s_] + 6);
       if ((t === "—" || !t) && end > now) gaps.push({post: tp.name, day: d, s: s_, base: W.base}); })); }
-  let h = `<div class="ibx-h"><h2>דורש החלטה</h2><span class="pill ${act.length + gaps.length ? "sw" : "ok"}">${act.length + gaps.length ? act.length + gaps.length + " פתוחים" : "הכול מכוסה"}</span></div>`;
+  let h = (await waBanner()) + `<div class="ibx-h"><h2>דורש החלטה</h2><span class="pill ${act.length + gaps.length ? "sw" : "ok"}">${act.length + gaps.length ? act.length + gaps.length + " פתוחים" : "הכול מכוסה"}</span></div>`;
   if (!act.length && !gaps.length) h += `<div class="card"><p style="margin:0">אין החלטות פתוחות. כל המשמרות של הצוות מאוישות.</p></div>`;
   gaps.forEach(g => { h += `<div class="card ibx warn"><div class="row"><b>${esc(whenTxt(g))}</b><span class="pill bad">חסר שומר</span></div><p class="hint" style="margin:0">אין אף אחד בסידור. מי מתאים לפי הכללים:</p>
     <div class="actions">${(() => { const x = {...g, ...slotTime(g.post, g.day, g.s), base: g.base}; const save = me; const c = candidatesFor({...x, who: ""}).filter(c => c.ok).slice(0, 3); return c.length ? c.map(c => `<button type="button" class="ga" data-id="${esc(slotId(x))}" data-a="fill" data-who="${esc(c.n)}">${esc(shortName(c.n))} · ${c.cnt}/5</button>`).join("") : `<span class="hint">אף אחד. צריך מתגבר מצוות אחר.</span>`; })()}</div></div>`; });
@@ -2181,7 +2191,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "20c0337c5dcb";
+  const BUILD = "42bd6077a465";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
