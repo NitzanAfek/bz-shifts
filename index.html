@@ -1638,6 +1638,19 @@ function healthHTML(){
     <div class="hbars">${days.map(x => `<div title="${x.d}: ${x.uptime}%"><i style="height:${Math.max(3, x.uptime * 0.7)}px;background:${col(x.uptime)}"></i><small>${+x.d.slice(8, 10)}.${+x.d.slice(5, 7)}</small></div>`).join("")}</div>
     <p class="hint" style="margin:0">% מהזמן שהבוט היה מחובר לוואטסאפ, לפי יום. יעד: 99%. מתחת ליעד ניצן מקבל הודעה כל בוקר.${t.late5 ? ` היום ${t.late5} הודעות הגיעו באיחור של 5+ דק׳.` : ""}${t.sleep_min ? ` המחשב ישן היום ${t.sleep_min} דק׳.` : ""} שרת: ${esc(H.host || "")} · עודכן ${esc((H.updated || "").slice(11, 16))}</p></div>`;
 }
+// 3.12: schedule quality per published week (apply.py quality_report, in the same health doc)
+function qualityHTML(){
+  const Q = HEALTH && HEALTH.quality; if (!Q || !Q.weeks || !Q.weeks.length) return "";
+  const v = (x, suf = "") => x == null ? '<span style="color:var(--faint)">·</span>' : x + suf;
+  const bad = (x, ok) => x != null && !ok(x) ? ` style="color:var(--bad);font-weight:700"` : "";
+  const rows = Q.weeks.slice().reverse().map(w => `<tr><th>${+w.week.slice(8, 10)}.${+w.week.slice(5, 7)}</th>
+    <td>${w.swaps}</td><td${bad(w.cons.b, x => x === 100)}>${v(w.cons.b, "%")}</td><td${bad(w.cons.n, x => x >= 85)}>${v(w.cons.n, "%")}</td><td>${v(w.cons.p, "%")}</td>
+    <td${bad(w.satisfaction, x => x >= 4)}>${v(w.satisfaction)}${w.votes ? `<small>${w.votes}</small>` : ""}</td><td${bad(w.rest_lt8, x => x === 0)}>${w.rest_lt8}</td><td${bad(w.empty, x => x === 0)}>${w.empty}</td><td${bad(w.accuracy, x => x >= 99)}>${v(w.accuracy, "%")}</td></tr>`).join("");
+  const S = Q.spread || {};
+  return `<div class="card"><h3>איכות השיבוץ</h3><div class="tw"><table><thead><tr><th>שבוע</th><th>החלפות</th><th>חסימות כובדו</th><th>"מעדיף שלא" כובד</th><th>"מעדיף" ניתן</th><th>שביעות רצון 1-5</th><th>מנוחה &lt;8ש׳</th><th>משבצות ריקות</th><th>הגיע לאפליקציה תוך 10 דק׳</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint" style="margin:6px 0 0">פער בין מי שקיבל הכי הרבה להכי מעט בצוות שלך, ${(Q.weeks || []).length} שבועות: לילות <b${bad(S.nt, x => x <= 2)}>${v(S.nt)}</b> · שבתות <b${bad(S.sat, x => x <= 2)}>${v(S.sat)}</b> · ימי חופש <b${bad(S.off, x => x <= 2)}>${v(S.off)}</b>.
+    החלפות, מנוחה ומשבצות ריקות: כל הבונקר. אילוצים ושביעות רצון: הצוות שלך (מהסקרים בקבוצה). אדום = מתחת ליעד (חסימות 100%, "מעדיף שלא" 85%, ציון 4, מנוחה 0, ריקות 0, הגעה 99%, פער 2). "·" = אין עדיין נתון.</p></div>`;
+}
 let HBS = null, hbsAt = 0;
 async function waBanner(){
   if (Date.now() - hbsAt > 120000) { hbsAt = Date.now(); try { HBS = await fsGet("guards/bz-bot-heartbeat-status"); } catch(e) {} }
@@ -1688,7 +1701,7 @@ function viewAdmin(){
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
 
   } else if (aTab === "pool") {
-    if (ADOC.owner) { loadHealth().then(ch => { if (ch && aTab === "pool") viewAdmin(); }); h += healthHTML(); }
+    if (ADOC.owner) { loadHealth().then(ch => { if (ch && aTab === "pool") viewAdmin(); }); h += healthHTML() + qualityHTML(); }
     // the guard pool by phone: everyone in the 4 bunker WhatsApp groups, kept up to date by the bot
     const R = (ROSTER && ROSTER.people) || {}, rows = Object.entries(R);
     const HID = ADOC.hiddenPhones || {};   // 23.11: numbers Nitzan took off the list (not a guard, or left)
@@ -2238,7 +2251,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "a228cee42857";
+  const BUILD = "4b21e582180f";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
