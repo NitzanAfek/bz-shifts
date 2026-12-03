@@ -1528,6 +1528,9 @@ function schedule(ws, post, people, opt){
       if (x.cnt > p.cap) { hard += 1000 * (x.cnt - p.cap); flags.push(`${p.n}: ${x.cnt} משמרות, מעל ${p.cap}`); }   // never traded for a filled slot
       const mN = (p.rules || {}).maxN != null ? p.rules.maxN : p.prof.maxN;   // a lead's rule wins over the guard's own setting
       if (mN != null && x.nt > mN) cost += ((p.rules || {}).maxN != null ? 50 : 3) * (x.nt - mN);   // nights over his own maximum = like "prefer not"
+      // 3.12 (Yossi): fairness catches up on nights over several weeks, never 3 nights in one week. Only a guard who marked a night as "prefer" can get a 3rd.
+      const nightLover = p.prof.nightPref === 1 || Object.entries(p.cells).some(([k2, v2]) => k2.endsWith("-3") && v2 === 1);
+      if (!nightLover && x.nt > 2) { cost += 80 * (x.nt - 2); flags.push(`${p.n}: ${x.nt} לילות בשבוע אחד (מעל 2)`); }
       const sl = x.sl.sort((a, b) => a.st - b.st); let prev = p.lastEnd, prevS = null, run = 0, prevN = -9; const R = p.rules || {};
       for (const s of sl) { const gap = s.st - prev;
         // 1.12: back to back (12 hours straight) never happens. It is a rule, not a preference.
@@ -1833,7 +1836,7 @@ function viewAdmin(){
         if (!o || !o.days.length) return cells;   // "שלישי בלבד": every other day is blocked
         const c = Object.assign({}, cells); for (let d = 0; d < 7; d++) if (!o.days.includes(d)) for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; return c; };
       const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]),
-        shab: shabHist(n, ws), cells: kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
+        shab: shabHist(n, ws), cells: withOffLocks(iso(ws), n, kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws))), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
       const ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
       const LKS = ((ADOC.locks || {})[iso(ws)]) || {}, locks = {};
       for (const [k, n] of Object.entries(LKS)) { const [dd, s_] = k.split("-").map(Number), idx = n === "—" ? -1 : ppl.findIndex(p => same(p.n, n)); if (n === "—" || idx >= 0) locks[dd * 4 + s_] = idx; }
@@ -1904,11 +1907,14 @@ function offOf(d, pi){ const p = d.people[pi], work = new Set(); d.out.forEach((
   return {off, asked, got: asked.filter(dd => !work.has(dd)), denied: asked.filter(dd => work.has(dd))}; }
 const d1 = dd => DAYN[dd].slice(0, 1) + "׳";
 // 1.12: the lead's feedback = direct changes on the draft (no chat needed). A choice is locked and the rest is rebuilt.
+// 3.12: a day off promised as compensation ("3 nights, so you get the weekend") is locked, so no later change can use it
+const offLockDays = (ws, n) => ((((ADOC.offLocks || {})[ws]) || {})[n] || {}).days || [];
+const withOffLocks = (ws, n, cells) => { const ds = offLockDays(ws, n); if (!ds.length) return cells; const c = Object.assign({}, cells); ds.forEach(d => { for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; }); return c; };
 function cellSheet(d, k){
   const [dd, s_] = k.split("-").map(Number), cur = d.out[dd * 4 + s_], L = (ADOC.locks = ADOC.locks || {})[d.ws] = (ADOC.locks[d.ws] || {});
   const rows = d.people.map((p, i) => { const v = p.cells[k] || 0, sameDay = d.out.some((x, j) => x === i && Math.floor(j / 4) === dd && j !== dd * 4 + s_);
-    const why = v === 3 ? "חסום" : sameDay ? "כבר משובץ באותו יום" : p.cnt >= p.cap && i !== cur ? `כבר ${p.cnt}` : v === 2 ? "מעדיף שלא" : v === 1 ? "מעדיף" : "";
-    return {n: p.n, i, why, bad: v === 3 || sameDay || (p.cnt >= p.cap && i !== cur)}; }).sort((a, b) => a.bad - b.bad);
+    const why = offLockDays(d.ws, p.n).includes(dd) ? "חופש פיצוי 🔒" : v === 3 ? "חסום" : sameDay ? "כבר משובץ באותו יום" : p.cnt >= p.cap && i !== cur ? `כבר ${p.cnt}` : v === 2 ? "מעדיף שלא" : v === 1 ? "מעדיף" : "";
+    return {n: p.n, i, why, bad: v === 3 || offLockDays(d.ws, p.n).includes(dd) || sameDay || (p.cnt >= p.cap && i !== cur)}; }).sort((a, b) => a.bad - b.bad);
   const sh = document.createElement("div"); sh.className = "sheet";
   sh.innerHTML = `<div class="card"><h2>${DAYN[dd]} · ${SH[s_]}</h2><p class="hint" style="margin:0">מי ישמור כאן? הבחירה ננעלת, והשיבוץ נבנה מחדש סביבה.</p>
     <div class="clist">${rows.map(r => `<button type="button" class="crow${r.i === cur ? " on" : ""}${r.bad ? " bad" : ""}" data-pick="${esc(r.n)}"><b>${esc(shortName(r.n))}</b><span>${r.i === cur ? "עכשיו כאן" : r.why}</span></button>`).join("")}</div>
@@ -1953,11 +1959,12 @@ function drawDraft(){
   t += `<tr class="off"><th>חופש</th>`;
   for (let dd = 0; dd < 7; dd++) { const on = new Set([0, 1, 2, 3].map(s_ => d.out[dd*4 + s_])), xs = [];
     team.forEach(i => { const p = d.people[i], r = dayReq(p, dd);
-      if (!on.has(i)) xs.push(`<span class="${r ? "okd" : ""}">${esc(shortName(p.n))}${r ? "✓" : ""}</span>`);
+      const ol = offLockDays(d.ws, p.n).includes(dd);
+      if (!on.has(i)) xs.push(`<span class="${r ? "okd" : ""}" data-offlk="${esc(p.n)}|${dd}" style="cursor:pointer">${esc(shortName(p.n))}${r ? "✓" : ""}${ol ? "🔒" : ""}</span>`);
       else if (r) xs.push(`<span class="nod">⚠${esc(shortName(p.n))}</span>`); });
     t += `<td>${xs.join("<br>") || "·"}</td>`; }
   t += `</tr></tbody></table></div></div>
-    <p class="hint"><span class="lgd lv"></span>קיבל משמרת שביקש · <span class="lgd sw"></span>"מעדיף שלא" שנשבר · <span class="lgd bad"></span>חסר שומר · ⚖ שבת לפי ספר ההוגנות · בחופש: ✓ ביקש וקיבל, ⚠ ביקש ולא קיבל</p>` + fairHTML(d);
+    <p class="hint"><span class="lgd lv"></span>קיבל משמרת שביקש · <span class="lgd sw"></span>"מעדיף שלא" שנשבר · <span class="lgd bad"></span>חסר שומר · ⚖ שבת לפי ספר ההוגנות · בחופש: ✓ ביקש וקיבל, ⚠ ביקש ולא קיבל, 🔒 חופש פיצוי (לחיצה על שם בשורת החופש נועלת אותו)</p>` + fairHTML(d);
   t += `<div class="card"><details><summary style="cursor:pointer;font-weight:700">פירוט לכל שומר</summary><div class="tw"><table><thead><tr><th style="text-align:start;width:96px">שומר</th><th>משמרות</th><th>לילות</th><th>שישי</th><th>שבת</th><th>חופש</th></tr></thead><tbody>
     ${d.people.map(p => `<tr><th>${esc(p.n)}${p.kind === "floater" ? "<small>מתגבר</small>" : ""}</th><td>${p.cnt}</td><td>${p.nt}<small>${p.led.nt} ב־${LED.weeks.length} שב׳</small></td><td>${p.fri}</td><td>${p.sat}<small>${p.led.sat} ב־${LED.weeks.length} שב׳</small></td><td>${(o => `${o.off.length}<small>${o.off.map(d1).join(" ")}${o.asked.length ? `<br>ביקש: ${o.asked.map(dd => d1(dd) + (o.got.includes(dd) ? "✓" : "✗")).join(" ")}` : ""}</small>`)(offOf(d, d.people.indexOf(p)))}</td></tr>`).join("")}</tbody></table></div>`;
   t += `<h3 style="margin-top:8px">למה כל אחד קיבל את מה שקיבל</h3>${d.people.filter(p => p.cnt).map(p => `<p class="hint"><b>${esc(p.n)}:</b> ${p.pref ? `קיבל ${p.got.length} מתוך ${p.pref} "מעדיף". ` : ""}${p.broke.length ? `"מעדיף שלא" שנשבר: ${p.broke.join(", ")} (אין חלופה בלי לשבור חוק). ` : ""}לילות ב־${LED.weeks.length} שבועות: ${p.led.nt}. ${p.shabNow.length ? `שבת: ${p.shabNow.map(slotTxt).join(", ")}${p.shab && p.shab.ago != null ? ` (קודם: לפני ${p.shab.ago} שבועות)` : ""}.` : p.shab && p.shab.ago === 1 ? "לא בשבת, כי היה בשבוע שעבר." : ""}${p.kind === "core" ? (p.off >= 3 ? " 3 ימי חופש השבוע." : "") : " מתגבר."}${((GDOCS[p.n] || {}).prof || {}).note ? ` 💬 "${esc(GDOCS[p.n].prof.note)}"` : ""}</p>`).join("")}</details></div>`;
@@ -1968,6 +1975,11 @@ function drawDraft(){
     <div class="actions">${acc ? `<button type="button" class="btn sec" id="aunacc">בטל קבלה</button>` : `<button type="button" class="btn pri" id="aacc">✓ קבל את הטיוטה</button>`}<a class="btn wa" target="_blank" rel="noopener" href="${waLink(txt)}">שלח בוואטסאפ</a><button type="button" class="btn sec" id="acp">העתק</button></div></div>`;
   el.innerHTML = `<p class="hint" style="margin:0 0 6px">👆 לחיצה על משבצת: לקבוע מי שומר בה. השאר ייבנה מחדש סביב מה שקבעת.</p>` + t;
   el.querySelectorAll("[data-cell]").forEach(td => td.onclick = () => cellSheet(d, td.dataset.cell));
+  el.querySelectorAll("[data-offlk]").forEach(sp => sp.onclick = () => { const [n, dd] = sp.dataset.offlk.split("|"), day = +dd;
+    const W_ = (ADOC.offLocks = ADOC.offLocks || {})[d.ws] = ADOC.offLocks[d.ws] || {}, o = W_[n] = W_[n] || {days: []};
+    if (o.days.includes(day)) { o.days = o.days.filter(x => x !== day); toast(`הנעילה על ${DAYN[day]} של ${shortName(n)} הוסרה`); }
+    else { o.days = [...o.days, day].sort(); o.why = o.why || "פיצוי"; toast(`🔒 ${DAYN[day]} נעול כחופש פיצוי של ${shortName(n)}. השיבוץ לא ייגע בו`); }
+    if (!o.days.length) delete W_[n]; saveAdmin(); drawDraft(); });
   document.getElementById("acp").onclick = () => copy(txt);
   // 1.12: accepting = keep this draft as is: saved, and every filled cell locked so a rebuild cannot move anyone
   const aa = document.getElementById("aacc"); if (aa) aa.onclick = () => { const at = new Date().toISOString();
@@ -2204,7 +2216,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "dc1f6335b1d2";
+  const BUILD = "472b47c982ce";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
