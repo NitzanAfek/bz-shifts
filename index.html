@@ -92,6 +92,12 @@ td.sw small{color:var(--swap)}td.nt small{color:var(--note)}
 .cal{font-size:13px;color:var(--acc);text-decoration:none;white-space:nowrap;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats div{background:var(--soft);border-radius:10px;padding:10px 4px}
+.mrow{display:grid;grid-template-columns:1fr 120px 70px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border-bottom:0}
+.mtxt b{display:block;font-size:15px;font-weight:700}.mtxt span{font-size:12.5px;color:var(--muted)}
+.mbars{display:flex;align-items:flex-end;gap:3px;height:34px}.mbars i{flex:1;border-radius:2px 2px 0 0;min-width:4px}.mbars i.mb-x{height:3px;background:var(--line)}
+.mval{font-size:20px;font-weight:800;text-align:left;font-variant-numeric:tabular-nums}
+.msec{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 2px;letter-spacing:.02em}
+.mgap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mgap div{background:var(--soft);border-radius:10px;padding:10px;text-align:center}.mgap b{display:block;font-size:22px}.mgap span{font-size:13px;color:var(--muted)}
 .hbars{display:flex;gap:4px;align-items:flex-end;height:80px;margin:12px 0 6px}.hbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.hbars i{display:block;width:100%;border-radius:4px 4px 0 0;min-height:3px}.hbars small{font-size:10px;color:var(--muted)}
 .sugg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--accbg);font-size:14px}.sugg small{color:var(--muted);flex-basis:100%;line-height:1.35}
 .stats b{display:block;font-family:Rubik,Arial,sans-serif;font-size:24px}
@@ -1630,26 +1636,37 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) fres
 // 3.12: bot stability, a permanent number on the owner's screen (admin/<secret>-health, written by apply.py stability_report)
 let HEALTH = null, healthAt = 0;
 async function loadHealth(){ if (Date.now() - healthAt < 300000) return false; healthAt = Date.now(); try { HEALTH = await fsGet("admin/" + ADMIN + "-health"); return !!HEALTH; } catch(e) { return false; } }
-function healthHTML(){
-  const H = HEALTH; if (!H || !H.days || !H.days.length) return "";
-  const days = H.days.slice(-14), t = days[days.length - 1], col = u => u >= 99 ? "var(--good)" : u >= 95 ? "var(--swap)" : "var(--bad)", nw = H.now || {};
-  return `<div class="card"><div class="row"><h3>יציבות הבוט</h3><span class="pill ${nw.connected ? "ok" : "bad"}">${nw.connected ? "מחובר" : "מנותק"}${nw.since ? " מאז " + esc(nw.since.slice(11, 16)) : ""}</span></div>
-    <div class="stats s4"><div><b style="color:${col(t.uptime)}">${t.uptime}%</b><span>מחובר היום</span></div><div><b>${t.outages}</b><span>ניתוקים היום</span></div><div><b>${t.longest_min}</b><span>דק׳, הניתוק הארוך</span></div><div><b>${t.recovered || 0}</b><span>הודעות שוחזרו</span></div></div>
-    <div class="hbars">${days.map(x => `<div title="${x.d}: ${x.uptime}%"><i style="height:${Math.max(3, x.uptime * 0.7)}px;background:${col(x.uptime)}"></i><small>${+x.d.slice(8, 10)}.${+x.d.slice(5, 7)}</small></div>`).join("")}</div>
-    <p class="hint" style="margin:0">% מהזמן שהבוט היה מחובר לוואטסאפ, לפי יום. יעד: 99%. מתחת ליעד ניצן מקבל הודעה כל בוקר.${t.late5 ? ` היום ${t.late5} הודעות הגיעו באיחור של 5+ דק׳.` : ""}${t.sleep_min ? ` המחשב ישן היום ${t.sleep_min} דק׳.` : ""} שרת: ${esc(H.host || "")} · עודכן ${esc((H.updated || "").slice(11, 16))}</p></div>`;
+// 3.12: one clean metrics card (phone first): each metric = name + target, this week's value, and a trend of small bars
+function metricRow(label, target, vals, fmt, ok, unit = ""){
+  const pts = vals.filter(v => v.v != null); if (!pts.length) return "";
+  const last = pts[pts.length - 1], good = ok(last.v), mx = Math.max(...pts.map(p => Math.abs(p.v)), 1);
+  const bars = vals.map(p => p.v == null ? `<i class="mb-x" title="${p.k}"></i>` : `<i style="height:${Math.max(8, 100 * Math.abs(p.v) / mx)}%;background:${ok(p.v) ? "var(--good)" : "var(--bad)"}" title="${p.k}: ${fmt(p.v)}${unit}"></i>`).join("");
+  return `<div class="mrow"><div class="mtxt"><b>${label}</b><span>יעד: ${target}</span></div>
+    <div class="mbars">${bars}</div><div class="mval" style="color:${good ? "var(--good)" : "var(--bad)"}">${fmt(last.v)}${unit}</div></div>`;
 }
-// 3.12: schedule quality per published week (apply.py quality_report, in the same health doc)
-function qualityHTML(){
-  const Q = HEALTH && HEALTH.quality; if (!Q || !Q.weeks || !Q.weeks.length) return "";
-  const v = (x, suf = "") => x == null ? '<span style="color:var(--faint)">·</span>' : x + suf;
-  const bad = (x, ok) => x != null && !ok(x) ? ` style="color:var(--bad);font-weight:700"` : "";
-  const rows = Q.weeks.slice().reverse().map(w => `<tr><th>${+w.week.slice(8, 10)}.${+w.week.slice(5, 7)}</th>
-    <td>${w.swaps}</td><td${bad(w.cons.b, x => x === 100)}>${v(w.cons.b, "%")}</td><td${bad(w.cons.n, x => x >= 85)}>${v(w.cons.n, "%")}</td><td>${v(w.cons.p, "%")}</td>
-    <td${bad(w.satisfaction, x => x >= 4)}>${v(w.satisfaction)}${w.votes ? `<small>${w.votes}</small>` : ""}</td><td${bad(w.rest_lt8, x => x === 0)}>${w.rest_lt8}</td><td${bad(w.empty, x => x === 0)}>${w.empty}</td><td${bad(w.accuracy, x => x >= 99)}>${v(w.accuracy, "%")}</td></tr>`).join("");
-  const S = Q.spread || {};
-  return `<div class="card"><h3>איכות השיבוץ</h3><div class="tw"><table><thead><tr><th>שבוע</th><th>החלפות</th><th>חסימות כובדו</th><th>"מעדיף שלא" כובד</th><th>"מעדיף" ניתן</th><th>שביעות רצון 1-5</th><th>מנוחה &lt;8ש׳</th><th>משבצות ריקות</th><th>הגיע לאפליקציה תוך 10 דק׳</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint" style="margin:6px 0 0">פער בין מי שקיבל הכי הרבה להכי מעט בצוות שלך, ${(Q.weeks || []).length} שבועות: לילות <b${bad(S.nt, x => x <= 2)}>${v(S.nt)}</b> · שבתות <b${bad(S.sat, x => x <= 2)}>${v(S.sat)}</b> · ימי חופש <b${bad(S.off, x => x <= 2)}>${v(S.off)}</b>.
-    החלפות, מנוחה ומשבצות ריקות: כל הבונקר. אילוצים ושביעות רצון: הצוות שלך (מהסקרים בקבוצה). אדום = מתחת ליעד (חסימות 100%, "מעדיף שלא" 85%, ציון 4, מנוחה 0, ריקות 0, הגעה 99%, פער 2). "·" = אין עדיין נתון.</p></div>`;
+function metricsHTML(){
+  const H = HEALTH; if (!H) return "";
+  const days = (H.days || []).slice(-14), Q = (H.quality && H.quality.weeks) || [], S = (H.quality && H.quality.spread) || {}, nw = H.now || {};
+  const dk = d => +d.slice(8, 10) + "." + +d.slice(5, 7), W = k => Q.map(w => ({k: dk(w.week), v: k(w)}));
+  const id = x => x, pct = x => Math.round(x);
+  let h = `<div class="card"><div class="row"><h3>מדדים</h3><span class="pill ${nw.connected ? "ok" : "bad"}">הבוט ${nw.connected ? "מחובר" : "מנותק"}</span></div>
+    <p class="hint" style="margin:0 0 4px">כל עמודה = שבוע (בחיבור: יום). ירוק = ביעד, אדום = לא.</p>
+    <div class="msec">חיבור לוואטסאפ</div>
+    ${metricRow("זמן מחובר", "99%", days.map(d => ({k: dk(d.d), v: d.uptime})), pct, v => v >= 99, "%")}
+    ${metricRow("ניתוקים ביום", "0", days.map(d => ({k: dk(d.d), v: d.outages})), id, v => v === 0)}
+    ${metricRow("החלפות שהגיעו תוך 10 דק׳", "99%", W(w => w.accuracy), pct, v => v >= 99, "%")}
+    <div class="msec">איכות השיבוץ</div>
+    ${metricRow("חסימות שכובדו", "100%", W(w => w.cons.b), pct, v => v === 100, "%")}
+    ${metricRow("\"מעדיף שלא\" שכובד", "85%", W(w => w.cons.n), pct, v => v >= 85, "%")}
+    ${metricRow("\"מעדיף\" שניתן", "50%", W(w => w.cons.p), pct, v => v >= 50, "%")}
+    ${metricRow("החלפות אחרי פרסום", "יורד", W(w => w.swaps), id, v => v <= 5)}
+    ${metricRow("מנוחה פחות מ־8 שעות", "0", W(w => w.rest_lt8), id, v => v === 0)}
+    ${metricRow("משבצות ריקות", "0", W(w => w.empty), id, v => v === 0)}
+    ${metricRow("שביעות רצון (סקר)", "4 מתוך 5", W(w => w.satisfaction), id, v => v >= 4)}
+    <div class="msec">פער בצוות ב־6 שבועות</div>
+    <div class="mgap">${[["לילות", S.nt], ["שבתות", S.sat], ["ימי חופש", S.off]].map(([l, v]) => `<div><b style="color:${v == null ? "var(--faint)" : v <= 2 ? "var(--good)" : "var(--bad)"}">${v == null ? "·" : v}</b><span>${l}</span></div>`).join("")}</div>
+    <p class="hint" style="margin:6px 0 0">פער = בין מי שקיבל הכי הרבה להכי מעט. יעד: עד 2.</p></div>`;
+  return h;
 }
 let HBS = null, hbsAt = 0;
 async function waBanner(){
@@ -1701,7 +1718,7 @@ function viewAdmin(){
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
 
   } else if (aTab === "pool") {
-    if (ADOC.owner) { loadHealth().then(ch => { if (ch && aTab === "pool") viewAdmin(); }); h += healthHTML() + qualityHTML(); }
+    if (ADOC.owner) { loadHealth().then(ch => { if (ch && aTab === "pool") viewAdmin(); }); h += metricsHTML(); }
     // the guard pool by phone: everyone in the 4 bunker WhatsApp groups, kept up to date by the bot
     const R = (ROSTER && ROSTER.people) || {}, rows = Object.entries(R);
     const HID = ADOC.hiddenPhones || {};   // 23.11: numbers Nitzan took off the list (not a guard, or left)
@@ -2251,7 +2268,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "4b21e582180f";
+  const BUILD = "ce8c6b3bd2d6";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
