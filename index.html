@@ -92,6 +92,17 @@ td.sw small{color:var(--swap)}td.nt small{color:var(--note)}
 .cal{font-size:13px;color:var(--acc);text-decoration:none;white-space:nowrap;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats div{background:var(--soft);border-radius:10px;padding:10px 4px}
+.rvt{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.rvt th,.rvt td{border:1px solid var(--line);text-align:center;padding:4px 1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rvt th{font-weight:700;color:var(--muted);font-size:11px}.rvt td.me{background:#FFF3C4;font-weight:800;cursor:pointer}.rvt td.no{outline:2px solid var(--bad);outline-offset:-2px}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.faces button{border:1px solid var(--line);background:var(--soft);border-radius:12px;font-size:24px;padding:6px 0;display:grid;justify-items:center}
+.faces button small{font-size:11px;color:var(--muted)}.faces button[aria-pressed="true"]{border-color:var(--acc);background:var(--accbg)}
+td.rvflag{outline:3px solid var(--bad)!important;outline-offset:-3px}
+.fpl{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:8px 0 4px}.fpl i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
+.fpg{display:grid;grid-template-columns:64px repeat(7,1fr) 74px;gap:4px;align-items:center;margin:4px 0}.fpg b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpg button{height:32px;border-radius:8px;border:1px solid var(--line);background:var(--soft);font-weight:800;font-size:13px;color:var(--muted);padding:0}
+.fph span{text-align:center;font-size:12px;color:var(--muted)}.fpn{font-size:11.5px;color:var(--muted)}.fpn.over{color:var(--bad);font-weight:700}
+.lsec{font-size:13px;font-weight:700;color:var(--muted);padding:12px 14px 4px}
+.fdc{display:inline-flex;gap:2px;margin-inline-start:6px}.fdc i{font-style:normal;font-size:10.5px;width:15px;height:15px;border-radius:4px;display:grid;place-items:center;background:var(--soft);color:var(--faint)}.fdc i.on{background:#3E7CB1;color:#fff}
 .mrow{display:grid;grid-template-columns:1fr 120px 70px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border-bottom:0}
 .mtxt b{display:block;font-size:15px;font-weight:700}.mtxt span{font-size:12.5px;color:var(--muted)}
 .mbars{display:flex;align-items:flex-end;gap:3px;height:34px}.mbars i{flex:1;border-radius:2px 2px 0 0;min-width:4px}.mbars i.mb-x{height:3px;background:var(--line)}
@@ -1021,6 +1032,7 @@ async function loadGuard(){
     }
     if (GDOC && GDOC.name && GDOC.name !== me) { me = GDOC.name; store.set("me", me); }
     if (PILOT && GDOC) { try { GIN = (await fsGet("guards/" + TOKEN + "-in")) || {}; } catch(e) { GIN = {}; } }
+    if (GDOC) { try { RV = await fsGet("guards/" + TOKEN + "-rv"); } catch(e) { RV = null; } }
     // a verified team lead: the bot puts his team's scheduler key in his own doc, the app turns on the "שיבוץ" tab (21.11)
     if (GDOC && GDOC.adminKey && store.get("a", "") !== GDOC.adminKey) { store.set("a", GDOC.adminKey); location.reload(); return; }
     // usage (Nitzan, 21.11): when a registered guard last opened the app, at most one write an hour
@@ -1103,6 +1115,11 @@ function expandDays(cells){   // per-shift view for the scheduler: a day mark co
   for (let d = 0; d < 7; d++) { const v = (cells || {})[d + "-all"]; if (v) for (let s = 0; s < 4; s++) out[d + "-" + s] = v; }
   return out;
 }
+// 6.12 (Nitzan): no fixed template. A new week starts empty, with one tap to copy the guard's previous week.
+function prevWeekCells(g, key){
+  const ks = Object.keys((g && g.cons) || {}).filter(k => k < key && Object.keys(g.cons[k].cells || {}).length).sort();
+  return ks.length ? {key: ks[ks.length - 1], cells: g.cons[ks[ks.length - 1]].cells} : null;
+}
 function viewCons(){
   if (!me) { view.innerHTML = `<div class="card"><h2>אילוצים</h2><p class="hint">קודם בחר את השם שלך.</p><button type="button" class="btn pri" id="setme">בחירת שם</button></div>`; document.getElementById("setme").onclick = pickMe; return; }
   if (!FBC || !TOKEN) { viewConsLegacy();
@@ -1115,45 +1132,33 @@ function viewCons(){
   if (consTab === "prof" || consTab === "w1") consTab = "tpl";
   const lwk = addDays(W[0], -7), reoU = G.reopen && G.reopen[iso(lwk)] ? new Date(G.reopen[iso(lwk)]) : null, reo = !consOpen(W[0]) && reoU && reoU > new Date();
   if (reo) W[0] = lwk;   // 23.11: reopened by the team lead, he edits the locked week
-  const tabs = [["w0", consOpen(W[0]) ? "שבוע " + dm(W[0]) : "🔒 שבוע " + dm(addDays(W[0], -7))], ["tpl", "התבנית שלי"]];
+  const tabs = [["w0", consOpen(W[0]) ? "שבוע " + dm(W[0]) : "🔒 שבוע " + dm(addDays(W[0], -7))], ["tpl", "ההעדפות שלי"]];
   let h = `<div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-ct="${k}" aria-selected="${consTab === k}">${l}</button>`).join("")}</div>`;
   if ((consTab === "w0" || consTab === "w1") && !consOpen(W[0])) {
     const lw = addDays(W[0], -7), lc = G.cons[iso(lw)], op = openAt(W[0]);
     h += `<div class="card"><h3>🔒 שבוע ${dm(lw)} נעול ובשיבוץ</h3>
-      <p class="hint" style="margin:0">האילוצים לשבוע ${dm(W[0])} נפתחים ב${DAYN[op.getDay()]} ${dm(op)} ב־20:00, אחרי שהסידור של ${dm(lw)} מתפרסם. בינתיים אפשר לעדכן את התבנית הקבועה.</p>
-      <h3 style="margin-top:6px">מה הגשת לשבוע ${dm(lw)}</h3>${lc && Object.keys(lc.cells || {}).length ? readGrid(lc.cells, lw) : `<p class="hint">לא הגשת לשבוע הזה, אז שובצת לפי התבנית.</p>`}
-      <button type="button" class="btn sec" id="gotpl">לתבנית הקבועה</button></div>`;
+      <p class="hint" style="margin:0">האילוצים לשבוע ${dm(W[0])} נפתחים ב${DAYN[op.getDay()]} ${dm(op)} ב־20:00, אחרי שהסידור של ${dm(lw)} מתפרסם.</p>
+      <h3 style="margin-top:6px">מה הגשת לשבוע ${dm(lw)}</h3>${lc && Object.keys(lc.cells || {}).length ? readGrid(lc.cells, lw) : `<p class="hint">לא הגשת לשבוע הזה, אז שובצת לפי השבוע הקודם שהגשת.</p>`}
+      <button type="button" class="btn sec" id="gotpl">ההעדפות שלי</button></div>`;
   } else if (consTab === "w0" || consTab === "w1") {
     const ws = W[consTab === "w0" ? 0 : 1], key = iso(ws);
-    if (!G.cons[key]) G.cons[key] = {cells: Object.assign({}, G.tpl.cells), reasons: "", note: ""};
+    if (!G.cons[key]) G.cons[key] = {cells: {}, reasons: "", note: ""};
+    const PV = prevWeekCells(G, key);
     const C = G.cons[key], B = blockSplit(C.cells, G.tplOk, (G.consOk || {})[key]);
     const lk = reo ? reoU : lockAt(ws);
     h += `<div class="card"><h3>${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? "🔓 ראש הצוות פתח לך. " : ""}ננעל ב${DAYN[lk.getDay()]} ${dm(lk)} ב־${hhmm(lk)}</h3>
-      <p class="hint">${nCells(G.tpl.cells) ? "מתחיל מהתבנית הקבועה שלך. שנה רק מה שחורג השבוע." : "סמן רק מה שחשוב לך. כל השאר נשאר ריק."}</p>
+      ${PV && !sameCells(C.cells, PV.cells) ? `<button type="button" class="btn pri" data-sync="prev2wk" style="width:100%;margin:2px 0 8px">📋 להעתיק את האילוצים מהשבוע של ${dm(new Date(PV.key + "T00:00:00"))}</button>` : ""}
+      <p class="hint">${PV ? "אפשר להתחיל מהשבוע הקודם ולשנות רק מה שחורג. " : ""}סמן רק מה שחשוב לך. כל השאר נשאר ריק.</p>
       <p class="hint" style="margin:0">ו׳ ערב עד ש׳ צהריים בסבב לפי ספר ההוגנות. שם רק חסימה או "מעדיף" משפיעים.</p>
       ${gridHTML(C.cells, ws, {fixed: G.tplOk || {}, pend: B.pend, meter: meterHTML(C.cells, B)})}
-      <div class="syncbar">${nCells(G.tpl.cells) && !sameCells(C.cells, G.tpl.cells) ? `<button type="button" class="btn sec sm" data-sync="tpl2wk">↺ להתחיל מחדש מהתבנית</button>` : ""}
-        ${nCells(C.cells) && !sameCells(C.cells, G.tpl.cells) ? `<button type="button" class="btn sec sm" data-sync="wk2tpl">📌 לשמור את השבוע כתבנית קבועה</button>` : ""}
-        ${nCells(C.cells) ? `<button type="button" class="btn sec sm" data-sync="clear">✕ לנקות הכל</button>` : ""}</div>
-      ${nCells(G.tpl.cells) ? "" : `<div class="alert sw"><b>אין לך עדיין תבנית קבועה.</b> לחיצה על "📌 לשמור את השבוע כתבנית קבועה" וזהו: מהשבוע הבא הכל ימולא לבד.</div>`}
+      <div class="syncbar">${nCells(C.cells) ? `<button type="button" class="btn sec sm" data-sync="clear">✕ לנקות הכל</button>` : ""}</div>
       ${B.pend.length ? `<div class="alert sw">${B.pend.length === 1 ? "חסימה אחת" : B.pend.length + " חסימות"} מעבר ל־3 מחכות לאישור של ראש הצוות. עד האישור הן נחשבות "מעדיף שלא".</div>
         <label class="f">למה צריך יותר מ־3? (רק ראש הצוות רואה)<textarea id="creason">${esc(C.reasons || "")}</textarea></label>` : ""}
       <label class="f">הערה לראש הצוות (לא חובה)<textarea id="cnote2" placeholder="למשל: מעדיף לא שני לילות ברצף">${esc(C.note || "")}</textarea></label>
       </div>`;
   } else if (consTab === "tpl") {
-    const fixedOk = G.tplOk || {}, B = blockSplit(G.tpl.cells, fixedOk, false), P = G.prof;
-    const wk0 = G.cons[iso(W[0])];
-    h += `<div class="card"><h3>התבנית השבועית האידיאלית שלך</h3>
-      <details class="why"><summary><b>💡 למה למלא תבנית?</b> ממלאים פעם אחת, וכל שבוע נפתח ממנה.</summary><ul>
-        <li>שכחת להגיש עד ראשון 20:00? משבצים אותך לפי התבנית. בלי תבנית אתה נחשב פנוי לכל משמרת.</li>
-        <li>חסימה קבועה שראש הצוות אישר פעם אחת לא נספרת שוב במכסת 3 החסימות.</li></ul></details>
-      <p class="hint"><b>ו׳ ערב עד ש׳ צהריים בסבב לפי ספר ההוגנות.</b> "מעדיף שלא" שם כמעט לא משפיע, כי כולם מסמנים אותו. חסום רק מה שבאמת לא אפשרי. רוצה לפרגן לצוות? סמן "מעדיף".</p>
-      ${!nCells(G.tpl.cells) && wk0 && nCells(wk0.cells) ? `<button type="button" class="btn pri" data-sync="wk2tpl" style="width:100%;margin-bottom:10px">⚡ למלא מהאילוצים של שבוע ${dm(W[0])}</button>` : ""}
-      ${gridHTML(G.tpl.cells, null, {fixed: fixedOk, pend: B.pend, meter: meterHTML(G.tpl.cells, B)})}
-      <div class="syncbar">${!sameCells(G.tpl.cells, (wk0 || {}).cells) && wk0 && nCells(wk0.cells) && nCells(G.tpl.cells) ? `<button type="button" class="btn sec sm" data-sync="wk2tpl">⚡ להעתיק מהשבוע של ${dm(W[0])}</button>` : ""}
-        ${nCells(G.tpl.cells) ? `<button type="button" class="btn sec sm" data-sync="clear">✕ לנקות הכל</button>` : ""}</div>
-      </div>
-    <div class="card"><h3>העדפות קבועות</h3><p class="hint">כל שומר עושה 5 משמרות בשבוע עם 2 ימי חופש. משמרת כפולה אסורה לפי נוהלי הבונקר.</p>
+    const P = G.prof;
+    h += `<div class="card"><h3>העדפות קבועות</h3><p class="hint">כל שומר עושה 5 משמרות בשבוע עם 2 ימי חופש. משמרת כפולה אסורה לפי נוהלי הבונקר.</p>
       <label class="f">לילות<select id="pf_np">${[[-1,"מעדיף כמה שפחות לילות"],[0,"ניטרלי"],[1,"מעדיף לילות"]].map(([v,l]) => `<option value="${v}"${P.nightPref == v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="f">מקסימום לילות בשבוע<select id="pf_n">${[0,1,2,3].map(v => `<option${P.maxN == v ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="f">הערה כללית על הסידור (לא חובה)<textarea id="pf_note" placeholder="למשל: מאוד נוח לי משמרות צהריים">${esc(P.note || "")}</textarea></label>
@@ -1181,6 +1186,9 @@ function viewCons(){
   view.querySelectorAll("[data-sync]").forEach(b => b.onclick = () => {
     const a = b.dataset.sync, wkKey = iso(W[0]);
     if (a === "clear") { if (!confirm("לנקות את כל הסימונים כאן?")) return; const c = curCells(); Object.keys(c).forEach(k => delete c[k]); if (consTab === "tpl") G.tpl.at = new Date().toISOString(); toast("נוקה"); }
+    if (a === "prev2wk") { const key = iso(W[0]), pv = prevWeekCells(G, key); if (!pv) return;
+      if (nCells(G.cons[key].cells) && !confirm("להחליף את מה שסימנת השבוע באילוצים מהשבוע הקודם?")) return;
+      G.cons[key].cells = Object.assign({}, pv.cells); toast("הועתק. שנה רק מה שחורג השבוע"); }
     if (a === "tpl2wk") { if (!confirm("להחליף את סימוני השבוע בתבנית הקבועה?")) return; G.cons[iso(W[consTab === "w0" ? 0 : 1])].cells = Object.assign({}, G.tpl.cells); toast("השבוע מולא מהתבנית"); }
     if (a === "wk2tpl") { const src = consTab === "tpl" ? G.cons[wkKey].cells : curCells();
       if (nCells(G.tpl.cells) && !confirm("להחליף את התבנית הקבועה בסימונים של השבוע?")) return;
@@ -1493,7 +1501,8 @@ async function makeLink(n){
 }
 function effCells(g, ws){
   const wk = g.cons && g.cons[iso(ws)];
-  const raw = Object.assign({}, wk ? wk.cells : ((g.tpl && g.tpl.cells) || {}));
+  const pv = wk ? null : prevWeekCells(g, iso(ws));   // 6.12: no template; not submitted = his latest earlier week (⚠ in the team tab)
+  const raw = Object.assign({}, wk ? wk.cells : (pv ? pv.cells : {}));
   const pend = blockSplit(raw, g.tplOk, wk ? (g.consOk || {})[iso(ws)] : false).pend;
   const cells = expandDays(raw);
   pend.forEach(k => { if (k.endsWith("-all")) { const d = k.split("-")[0]; for (let s = 0; s < 4; s++) cells[d + "-" + s] = 2; } else cells[k] = 2; });   // waiting for approval = prefer not
@@ -1608,11 +1617,20 @@ function draftText(d){
   return t;
 }
 let aWeek = 0, aPost = "", aCaps = {}, fOpen = "", fWeek = 0;
+// 6.12: a floater can move between teams inside a week. floatPlan[week][name] = {byDay: {"0": "ניצן", "5": "זהר"}}.
+// Older entries {team, days} read the same way (no days = all 7 with that team).
+const TEAM_COLORS = {"ניצן": "#3E7CB1", "חי": "#2E9C7A", "זהר": "#D9822B", "שוקי": "#8A63D2"};
+function fpMap(o){
+  if (!o) return {};
+  if (o.byDay) return o.byDay;
+  if (!o.team) return {};
+  const ds = (o.days && o.days.length) ? o.days : [0, 1, 2, 3, 4, 5, 6], m = {}; ds.forEach(d => m[d] = o.team); return m;
+}
 // ADOC.wkFlo[weekIso][name] = {n: shifts, days: [0..6]} (empty days = any day). Before a week has entries, the
 // standing allocation (aCaps) is the default.
 function weekFloaters(wk){
   ADOC.wkFlo = ADOC.wkFlo || {};
-  const plan = ADOC.owner ? Object.fromEntries(Object.entries(((ADOC.floatPlan || {})[wk]) || {}).filter(([, o]) => o.team === TEAM_LABEL).map(([n, o]) => [n, {n: Math.min(5, (o.days || []).length || 5), days: o.days || []}]))
+  const plan = ADOC.owner ? Object.fromEntries(Object.entries(((ADOC.floatPlan || {})[wk]) || {}).map(([n, o]) => [n, Object.entries(fpMap(o)).filter(([, t]) => t === TEAM_LABEL).map(([d]) => +d).sort()]).filter(([, ds]) => ds.length).map(([n, ds]) => [n, {n: Math.min(5, ds.length), days: ds}]))
     : (((ADOC.floatPlanMine || {})[wk]) || {});
   if (!ADOC.wkFlo[wk]) { const o = {}; Object.entries(aCaps).forEach(([n, c]) => { if (c > 0) o[n] = {n: c, days: []}; }); return Object.assign(o, plan); }
   for (const [n, o] of Object.entries(plan)) if (!ADOC.wkFlo[wk][n]) ADOC.wkFlo[wk][n] = o;   // the lead's own edits win
@@ -1663,6 +1681,7 @@ function metricsHTML(){
     ${metricRow("מנוחה פחות מ־8 שעות", "0", W(w => w.rest_lt8), id, v => v === 0)}
     ${metricRow("משבצות ריקות", "0", W(w => w.empty), id, v => v === 0)}
     ${metricRow("שביעות רצון (סקר)", "4 מתוך 5", W(w => w.satisfaction), id, v => v >= 4)}
+    ${metricRow("ציון הטיוטה מהצוות", "4 מתוך 5", W(w => w.draft_score), id, v => v >= 4)}
     <div class="msec">פער בצוות ב־6 שבועות</div>
     <div class="mgap">${[["לילות", S.nt], ["שבתות", S.sat], ["ימי חופש", S.off]].map(([l, v]) => `<div><b style="color:${v == null ? "var(--faint)" : v <= 2 ? "var(--good)" : "var(--bad)"}">${v == null ? "·" : v}</b><span>${l}</span></div>`).join("")}</div>
     <p class="hint" style="margin:6px 0 0">פער = בין מי שקיבל הכי הרבה להכי מעט. יעד: עד 2.</p></div>`;
@@ -1701,7 +1720,7 @@ function viewAdmin(){
       const hasCons = !!(g.cons && g.cons[ws] && g.cons[ws].at), hasTpl = !!(g.tpl && Object.keys(g.tpl.cells || {}).length);
       const link = "";   // 23.11: no personal links in the interface
       return `<li class="grow"><div class="ghd"><button type="button" class="linkbtn" data-see="${esc(n)}">${esc(n)}</button><span class="gk">${kind}</span>${(g.push || []).length ? '<span title="התראות פעילות">🔔</span>' : ""}</div>
-        <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(hasTpl, "תבנית") + chip(hasCons, "אילוצים " + dm(W[0])) : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
+        <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(hasCons, "אילוצים " + dm(W[0])) + (!hasCons && prevWeekCells(g, ws) ? `<span class="gch">⚠ לא הגיש, לפי ${dm(new Date(prevWeekCells(g, ws).key + "T00:00:00"))}</span>` : "") : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
         ${(() => { const R = (ADOC.personal || {})[n]; if (!R) return ""; const t = [R.noEveAfterNight ? "אחרי לילה לא ערב" : "", R.maxN != null ? `עד ${R.maxN} לילות` : "", R.note || ""].filter(Boolean); return t.length ? `<p class="gnote">🌙 ${t.map(esc).join(" · ")}</p>` : ""; })()}
         ${g.prof && g.prof.note ? `<p class="gnote">💬 ${esc(g.prof.note)}</p>` : ""}
         ${pend.length ? `<div class="gwarn"><span>חסימה קבועה רביעית ומעלה: <b>${lbl(pend)}</b></span><button class="mebtn" data-appr="${esc(n)}">אשר</button></div>` : ""}
@@ -1712,7 +1731,10 @@ function viewAdmin(){
     const TL = [...new Set(DIR.people.map(p => p.team).filter(Boolean))], AL = ADOC.alloc = ADOC.alloc || {};
     const capOf = n => ADOC.owner ? ((AL[n] || {})[TEAM_LABEL] || 0) : ((ADOC.caps || {})[n] || 0);
     const need = 28 - core.length * 5, given = flo.reduce((a, n) => a + capOf(n), 0);
-    h += `<div class="card flush"><ul class="list">${core.map(n => row(n, "קבוע")).join("")}${flo.map(n => row(n, "מתגבר")).join("")}</ul></div>
+    const WF = weekFloaters(iso(W[0])), wflo = Object.keys(WF).filter(n => fCap(WF[n]) > 0 && !core.includes(n));
+    const dchips = n => { const ds = (WF[n] || {}).days || []; return `<span class="fdc">${DAYN.map((dn, d) => `<i class="${ds.includes(d) ? "on" : ""}">${"אבגדהוש"[d]}</i>`).join("")}</span>`; };
+    h += `<div class="card flush"><div class="lsec">אנשי הצוות (${core.length})</div><ul class="list">${core.map(n => row(n, "קבוע")).join("")}</ul></div>
+      <div class="card flush"><div class="lsec">מתגברים בשבוע ${dm(W[0])} (${wflo.length})</div>${wflo.length ? `<ul class="list">${wflo.map(n => row(n, "מתגבר").replace('<div class="ghd">', '<div class="ghd">' + dchips(n))).join("")}</ul>` : `<p class="hint" style="padding:0 14px 12px;margin:0">אין מתגברים לשבוע הזה. מגדירים בלשונית שומרים ← מתגברים לשבוע.</p>`}</div>
       ${!ADOC.owner ? `<p class="hint">מתגברים לצוות: <b>${given}</b> משמרות בשבוע רגיל מתוך <b>${need}</b> שצריך. את החלוקה קובע ניצן.</p>` : ""}`;
     const fresh3 = (DATA.flags || []).filter(f => { const ts = (DATA.alertTs || {})[f]; return ts && Date.now() / 1000 - ts < 3 * 86400; });
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
@@ -1746,9 +1768,13 @@ function viewAdmin(){
         return `<div class="card"><h3>צוותים</h3><p class="hint" style="margin:0">שינוי נכנס לכל האפליקציה תוך דקה.</p>
           <div class="tgrid">${[...TL, "מתגבר"].map(t => `<div class="tcol"><b>${t === "מתגבר" ? "מתגברים" : "צוות " + t}</b>${ppl.filter(p => cur(p) === t).map(p => `<label class="trow"><span>${esc(shortName(p.n))}</span><select data-tassign="${esc(p.n)}">${[...TL, "מתגבר"].map(x => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select></label>`).join("") || '<span class="hint">אין</span>'}</div>`).join("")}</div></div>
         <div class="card"><div class="row"><h3>מתגברים לשבוע</h3><div class="wkbar">${AWk.map((w, i) => `<button type="button" data-fweek="${i}" aria-pressed="${fWeek === i}">${dm(w)}</button>`).join("")}</div></div>
-          <p class="hint" style="margin:0">לאיזה צוות כל מתגבר הולך, ובאילו ימים. ראש הצוות רואה את זה אצלו בשיבוץ.</p>
-          ${flo2.map(n => { const o = FP[n] || {}; return `<div class="fprow"><b>${esc(shortName(n))}</b><div class="fdays" style="grid-template-columns:repeat(5,1fr)">${["—", ...TL].map(t => `<button type="button" data-fpt="${esc(n)}|${t}" aria-pressed="${(o.team || "—") === t}">${t}</button>`).join("")}</div>
-            ${o.team ? `<div class="fdays">${DAYN.map((dn, d) => `<button type="button" data-fpd="${esc(n)}|${d}" aria-pressed="${(o.days || []).includes(d)}">${dn.slice(0, 1)}׳</button>`).join("")}</div>` : ""}</div>`; }).join("")}</div>`; })()}
+          <p class="hint" style="margin:0">לחיצה על יום מחליפה צוות. כמה צבעים בשורה = מתגבר שמתחלק בין צוותים.</p>
+          <div class="fpl">${TL.map(t => `<span><i style="background:${TEAM_COLORS[t] || "#888"}"></i>${t}</span>`).join("")}</div>
+          <div class="fpg fph"><b></b>${DAYN.map((dn, d) => `<span>${"אבגדהוש"[d]}׳</span>`).join("")}<span></span></div>
+          ${flo2.map(n => { const m = fpMap(FP[n]), cnt = Object.keys(m).length, teams = new Set(Object.values(m));
+            return `<div class="fpg"><b>${esc(shortName(n))}</b>${DAYN.map((dn, d) => { const t = m[d]; return `<button type="button" data-fpc="${esc(n)}|${d}" style="${t ? `background:${TEAM_COLORS[t] || "#888"};color:#fff;border-color:transparent` : ""}">${t ? t.slice(0, 1) : "·"}</button>`; }).join("")}
+              <span class="fpn${cnt > 5 ? " over" : ""}">${cnt ? cnt + (teams.size > 1 ? " · " + teams.size + " צוותים" : "") : ""}</span></div>`; }).join("")}
+          ${flo2.some(n => Object.keys(fpMap(FP[n])).length > 5) ? `<p class="hint" style="color:var(--bad);margin:6px 0 0">⚠ מתגבר עם יותר מ־5 ימים בבונקר: יקבל לכל היותר 5 משמרות.</p>` : ""}</div>`; })()}
       <div class="card"><label class="f">הוסף שומר לרשימה<select id="addg"><option value="">בחר…</option>${DIR.people.filter(p => !p.left && !core.includes(p.n) && !flo.includes(p.n)).map(p => `<option>${esc(p.n)}</option>`).join("")}</select></label>
       <p class="hint">קבוע = 5 משמרות ו־2 ימי חופש. מתגבר = משלים את 28 המשמרות. "עוד לא מילא" אחרי שלישי 12:00 = כדאי תזכורת.</p></div>
       ${(() => { const out = DIR.people.filter(p => p.left).sort((a, b) => b.left.localeCompare(a.left)); return out.length ? `<div class="card"><details><summary class="hint" style="cursor:pointer">יצאו מהמשימה (${out.length})</summary>${out.map(p => `<p class="hint" style="margin:4px 0">${esc(p.n)} · מ־${esc(p.left.slice(8, 10) + "." + p.left.slice(5, 7))}</p>`).join("")}</details></div>` : ""; })()}
@@ -1796,10 +1822,12 @@ function viewAdmin(){
     saveAdmin(); toast(`${n} ← ${t === "מתגבר" ? "מתגברים" : "צוות " + t}`); viewAdmin(); });
   view.querySelectorAll("[data-fweek]").forEach(b => b.onclick = () => { fWeek = +b.dataset.fweek; viewAdmin(); });
   const fwk = () => iso(adminWeeks()[Math.min(fWeek, adminWeeks().length - 1)]);
-  view.querySelectorAll("[data-fpt]").forEach(b => b.onclick = () => { const [n, t] = b.dataset.fpt.split("|"), FP = ADOC.floatPlan[fwk()];
-    if (t === "—") delete FP[n]; else FP[n] = {team: t, days: (FP[n] || {}).days || []}; saveAdmin(); viewAdmin(); });
-  view.querySelectorAll("[data-fpd]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fpd.split("|"), o = ADOC.floatPlan[fwk()][n];
-    o.days = o.days.includes(+d) ? o.days.filter(x => x !== +d) : [...o.days, +d].sort(); saveAdmin(); viewAdmin(); });
+  let fpT = null;
+  view.querySelectorAll("[data-fpc]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fpc.split("|"), FP = ADOC.floatPlan[fwk()], TLc = ["ניצן", "זהר", "חי", "שוקי"];
+    const m = Object.assign({}, fpMap(FP[n])), i = m[d] ? TLc.indexOf(m[d]) : -1, nx = TLc[i + 1];   // none -> ניצן -> זהר -> חי -> שוקי -> none
+    if (nx) m[d] = nx; else delete m[d];
+    if (Object.keys(m).length) FP[n] = {byDay: m}; else delete FP[n];
+    clearTimeout(fpT); fpT = setTimeout(saveAdmin, 800); viewAdmin(); });
   view.querySelectorAll("[data-hideph]").forEach(b => b.onclick = async () => { if (!confirm("להסיר את המספר הזה מרשימת השומרים?")) return;
     ADOC.hiddenPhones = ADOC.hiddenPhones || {}; ADOC.hiddenPhones[b.dataset.hideph] = new Date().toISOString().slice(0, 10); await saveAdmin(); viewAdmin(); });
   view.querySelectorAll("[data-off]").forEach(b => b.onclick = async () => { const n = b.dataset.off;
@@ -2039,8 +2067,78 @@ function drawDraft(){
     const L = (ADOC.locks = ADOC.locks || {})[d.ws] = Object.assign({}, (ADOC.locks || {})[d.ws] || {});
     d.out.forEach((pi, i) => { const k = Math.floor(i / 4) + "-" + (i % 4); if (pi >= 0) L[k] = d.names[pi]; });
     saveAdmin(); toast("הטיוטה התקבלה ונעולה"); drawDraft(); };
+  reviewLead(d, el);
   const au = document.getElementById("aunacc"); if (au) au.onclick = () => { if (ADOC.drafts && ADOC.drafts[d.ws]) delete ADOC.drafts[d.ws].accepted;
     if (ADOC.locks) delete ADOC.locks[d.ws]; saveAdmin(); toast("הקבלה בוטלה. הטיוטה פתוחה לשינויים"); drawDraft(); };
+}
+
+// ---------- 6.12 (Eliran's feedback): the team reviews the draft before it is published ----------
+// ADOC.review[week] = {v, post, names, out, sentAt, due, status: open|published}. The bot hands the draft to each guard
+// (guards/<key>-rv) with a push; each guard answers in his own doc: review[week] = {v, score 1-5, note, cant: ["d-s"], at}.
+const FACES = ["😞", "🙁", "😐", "🙂", "😀"];
+function rvAnswers(R){
+  return (R.names || []).map(n => { const g = GDOCS[n] || {}, a = ((g.review || {})[R.ws || ""]) || null; return {n, reg: !!g.token, a: a && a.v === R.v ? a : null, old: a && a.v !== R.v ? a : null}; });
+}
+function reviewLead(d, el){
+  const R0 = (ADOC.review || {})[d.ws], same = R0 && JSON.stringify(R0.out) === JSON.stringify(d.out);
+  const box = document.createElement("div"); box.className = "card";
+  if (!R0 || R0.status === "published" && !same) {
+    box.innerHTML = `<h3>📝 בדיקה של הצוות לפני פרסום</h3><p class="hint" style="margin:0 0 8px">כל מי שבטיוטה מקבל התראה, נותן ציון 1 עד 5, יכול לכתוב הערה ולסמן ✋ על משמרת שלו. ההערות גלויות רק לך.</p>
+      <button type="button" class="btn pri" id="rvsend" style="width:100%">שלח לצוות לבדיקה (24 שעות)</button>`;
+  } else {
+    const R = Object.assign({ws: d.ws}, R0), A = rvAnswers(R), got = A.filter(x => x.a), avg = got.length ? (got.reduce((s, x) => s + x.a.score, 0) / got.length).toFixed(1) : "·";
+    const cant = got.flatMap(x => (x.a.cant || []).map(k => [k, x.n]));
+    const due = new Date(R.due), pub = R.status === "published";
+    box.innerHTML = `<div class="row"><h3>📝 ${pub ? "פורסם לצוות" : "בבדיקה אצל הצוות"} · גרסה ${R.v}</h3><span class="pill ${pub ? "ok" : "sw"}">${pub ? "פורסם" : "עד " + DAYN[due.getDay()] + " " + hhmm(due)}</span></div>
+      <div class="stats s4" style="grid-template-columns:repeat(3,1fr)"><div><b>${avg}</b><span>ציון ממוצע</span></div><div><b>${got.length}/${A.length}</b><span>ענו</span></div><div><b>${cant.length}</b><span>✋ בקשות</span></div></div>
+      <ul class="list" style="margin-top:6px">${A.map(x => `<li><div class="s"><b>${esc(shortName(x.n))} ${x.a ? FACES[x.a.score - 1] : ""}</b><span>${x.a ? [...(x.a.cant || []).map(k => "✋ " + DAYN[+k.split("-")[0]] + " " + SH[+k.split("-")[1]]), x.a.note ? `"${esc(x.a.note)}"` : ""].filter(Boolean).join(" · ") || "בלי הערות" : x.reg ? (x.old ? "ענה על גרסה קודמת" : "עוד לא ענה") : "לא באפליקציה"}</span></div></li>`).join("")}</ul>
+      ${pub ? "" : `<div class="actions">${same ? "" : `<button type="button" class="btn sec" id="rvsend">שלח גרסה ${R.v + 1} לבדיקה</button>`}<button type="button" class="btn sec" id="rvref">רענן תשובות</button><button type="button" class="btn pri" id="rvpub">פרסם לכולם${A.length - got.length ? ` (${A.length - got.length} לא ענו)` : ""}</button></div>`}`;
+    const C = Object.fromEntries(cant.map(([k, n]) => [k, n]));
+    el.querySelectorAll("[data-cell]").forEach(td => { if (C[td.dataset.cell]) { td.classList.add("rvflag"); td.title = "✋ " + C[td.dataset.cell]; } });
+  }
+  el.appendChild(box);
+  const send = box.querySelector("#rvsend"); if (send) send.onclick = () => { const now = new Date(), prev = (ADOC.review || {})[d.ws];
+    ADOC.review = ADOC.review || {}; ADOC.review[d.ws] = {v: (prev ? prev.v : 0) + 1, post: d.post, names: d.names, out: d.out, sentAt: now.toISOString(), due: new Date(+now + 24 * 36e5).toISOString(), status: "open"};
+    const L = (ADOC.locks = ADOC.locks || {})[d.ws] = Object.assign({}, (ADOC.locks || {})[d.ws] || {});   // what the team sees cannot move under them
+    d.out.forEach((pi, i) => { if (pi >= 0) L[Math.floor(i / 4) + "-" + (i % 4)] = d.names[pi]; });
+    saveAdmin(); toast("נשלח. כל אחד יקבל התראה בדקות הקרובות"); drawDraft(); };
+  const ref = box.querySelector("#rvref"); if (ref) ref.onclick = async () => { const toks = Object.keys(ADOC.guards || {}), got = await fsMany(toks.map(t => "guards/" + t));
+    toks.forEach(t => { GDOCS[ADOC.guards[t]] = Object.assign({token: t}, got["guards/" + t] || {}); }); toast("עודכן"); drawDraft(); };
+  const pb = box.querySelector("#rvpub"); if (pb) pb.onclick = () => { const R = ADOC.review[d.ws], miss = rvAnswers(Object.assign({ws: d.ws}, R)).filter(x => !x.a).length;
+    if (miss && !confirm(`${miss} עוד לא ענו. לפרסם בכל זאת?`)) return;
+    R.status = "published"; R.publishedAt = new Date().toISOString();
+    const aa = document.getElementById("aacc"); if (aa) aa.click(); else { saveAdmin(); drawDraft(); } toast("פורסם. הצוות יקבל התראה"); };
+}
+// guard side: the draft card on the home screen
+let RV = null;
+function reviewGuardHTML(){
+  if (!RV || RV.status !== "open" || !GDOC || !me) return "";
+  const mine = ((GDOC.review || {})[RV.ws]) || {}, done = mine.v === RV.v, cant = new Set(done ? (mine.cant || []) : (rvDraftCant || []));
+  if (done) return `<div class="card rvg"><b>✓ תודה, הציון שלך על טיוטת ${dm(new Date(RV.ws + "T00:00:00"))} נשלח (${FACES[mine.score - 1]})</b><p class="hint" style="margin:4px 0 0">אפשר לשנות עד שהסידור מתפרסם. <button type="button" class="linkbtn" id="rvedit">לשנות</button></p></div>`;
+  const nm = i => i < 0 ? "—" : shortName(RV.names[i]), ismine = i => i >= 0 && same(RV.names[i], me);
+  let t = `<table class="rvt"><tr><th></th>${DAYN.map((dn, d) => `<th>${"אבגדהוש"[d]}׳</th>`).join("")}</tr>`;
+  for (let s = 0; s < 4; s++) { t += `<tr><th>${SH[s]}</th>`; for (let dd = 0; dd < 7; dd++) { const i = RV.out[dd * 4 + s], k = dd + "-" + s;
+    t += `<td class="${ismine(i) ? "me" : ""}${cant.has(k) ? " no" : ""}" ${ismine(i) ? `data-rvc="${k}"` : ""}>${esc(nm(i))}${cant.has(k) ? " ✋" : ""}</td>`; } t += "</tr>"; }
+  t += "</table>";
+  const due = new Date(RV.due);
+  return `<div class="card rvg"><h3>📝 טיוטת הסידור לשבוע ${dm(new Date(RV.ws + "T00:00:00"))} מחכה לך</h3>
+    <p class="hint" style="margin:0 0 6px">עד ${DAYN[due.getDay()]} ${hhmm(due)}. המשבצות שלך מודגשות. לחיצה על משמרת שלך = ✋ לא מסתדר לי.</p>${t}
+    <p style="margin:10px 0 4px;font-weight:700">כמה הסידור הזה עובד בשבילך?</p>
+    <div class="faces">${FACES.map((f, i) => `<button type="button" data-rvs="${i + 1}" aria-pressed="${rvScore === i + 1}">${f}<small>${i + 1}</small></button>`).join("")}</div>
+    <textarea id="rvnote" placeholder="הערה (לא חובה, רק ניצן רואה)" style="margin-top:8px">${esc(rvNote)}</textarea>
+    <button type="button" class="btn pri" id="rvgo" style="width:100%;margin-top:8px"${rvScore ? "" : " disabled"}>שלח</button></div>`;
+}
+let rvScore = 0, rvNote = "", rvDraftCant = [];
+function injectReview(){
+  const html = reviewGuardHTML(); if (!html) return;
+  const box = document.createElement("div"); box.innerHTML = html; view.prepend(box);
+  box.querySelectorAll("[data-rvc]").forEach(td => td.onclick = () => { const k = td.dataset.rvc; rvDraftCant = rvDraftCant.includes(k) ? rvDraftCant.filter(x => x !== k) : [...rvDraftCant, k]; render(); });
+  box.querySelectorAll("[data-rvs]").forEach(b => b.onclick = () => { rvScore = +b.dataset.rvs; const n = document.getElementById("rvnote"); if (n) rvNote = n.value; render(); });
+  const n = box.querySelector("#rvnote"); if (n) n.oninput = () => { rvNote = n.value; };
+  const go = box.querySelector("#rvgo"); if (go) go.onclick = async () => { GDOC.review = GDOC.review || {};
+    GDOC.review[RV.ws] = {v: RV.v, score: rvScore, note: rvNote.trim(), cant: rvDraftCant.slice(), at: new Date().toISOString()};
+    try { const {token, ...doc} = GDOC; await fsSet("guards/" + TOKEN, doc); toast("נשלח, תודה 🙏"); } catch(e) { toast("לא נשלח, נסה שוב"); } render(); };
+  const ed = box.querySelector("#rvedit"); if (ed) ed.onclick = () => { const m = GDOC.review[RV.ws]; rvScore = m.score; rvNote = m.note || ""; rvDraftCant = (m.cant || []).slice(); m.v = 0; render(); };
 }
 
 // ---------- install bot: walks a guard through putting the app on the home screen ----------
@@ -2239,6 +2337,7 @@ function render(){
   document.getElementById("mebtn").textContent = "⚙ " + (me || "הגדרות");
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === tab));
   (VIEWS[tab] || viewNow)();
+  if (tab === "now" || tab === "home") injectReview();
 }
 if (PILOT) { const tb = document.getElementById("tabs");
   const I = {home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>', week: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', cons: '<svg viewBox="0 0 24 24"><path d="M5 19h4l10-10-4-4L5 15z"/></svg>', inbox: '<svg viewBox="0 0 24 24"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>', plan: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>'};
@@ -2247,7 +2346,7 @@ if (PILOT) { const tb = document.getElementById("tabs");
   if (!T.some(([k]) => k === tab)) tab = "home"; if (rteam === null && me) rteam = myTeamOf(me); }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; store.set("tab", tab); if (tab === "inbox") LIN = null; render(); window.scrollTo(0,0); });
 render();
-setInterval(() => { if (tab === "now") viewNow(); }, 60000);
+setInterval(() => { if (tab === "now" && !document.activeElement?.closest?.(".rvg")) { viewNow(); injectReview(); } }, 60000);
 
 }
 
@@ -2268,7 +2367,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "ce8c6b3bd2d6";
+  const BUILD = "2f96ac54b4e8";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
