@@ -1132,7 +1132,9 @@ function viewCons(){
   if (gState !== "ok") { view.innerHTML = `<div class="card"><h2>אילוצים</h2><div class="alert bad">${gState === "missing" ? "הקישור האישי לא מוכר. בקש מניצן קישור חדש." : "אין חיבור לשרת כרגע. נסה שוב בעוד רגע."}</div></div>`; if (gState === "error") { gState = "idle"; } return; }
   const W = planWeeks(), G = GDOC; G.cons = G.cons || {}; G.tpl = G.tpl || {cells: {}}; G.prof = G.prof || {maxN: 2, nightPref: 0, note: ""};
   if (consTab === "prof" || consTab === "w1") consTab = "tpl";
-  const lwk = addDays(W[0], -7), reoU = G.reopen && G.reopen[iso(lwk)] ? new Date(G.reopen[iso(lwk)]) : null, reo = !consOpen(W[0]) && reoU && reoU > new Date();
+  const lwk = addDays(W[0], -7), reoU = G.reopen && G.reopen[iso(lwk)] ? new Date(G.reopen[iso(lwk)]) : null;
+  const draftOut = RV && RV.ws === iso(lwk) && (RV.status === "open" || RV.status === "published");
+  const late = !consOpen(W[0]) && !draftOut, reo = !consOpen(W[0]) && ((reoU && reoU > new Date()) || late);   // 7.12: no more "open it for me" messages
   if (reo) W[0] = lwk;   // 23.11: reopened by the team lead, he edits the locked week
   const tabs = [["w0", consOpen(W[0]) ? "שבוע " + dm(W[0]) : "🔒 שבוע " + dm(addDays(W[0], -7))], ["tpl", "ההעדפות שלי"]];
   let h = `<div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-ct="${k}" aria-selected="${consTab === k}">${l}</button>`).join("")}</div>`;
@@ -1148,15 +1150,18 @@ function viewCons(){
     const PV = prevWeekCells(G, key);
     const C = G.cons[key], B = blockSplit(C.cells, G.tplOk, (G.consOk || {})[key]);
     const lk = reo ? reoU : lockAt(ws);
-    h += `<div class="card"><h3>${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? "🔓 ראש הצוות פתח לך. " : ""}ננעל ב${DAYN[lk.getDay()]} ${dm(lk)} ב־${hhmm(lk)}</h3>
+    h += `<div class="card"><h3>${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? (reoU && reoU > new Date() ? "🔓 ראש הצוות פתח לך" : "✏️ אחרי הנעילה: שינוי יסומן לראש הצוות כעדכון מאוחר, עד שהטיוטה יוצאת") : "ננעל ב" + DAYN[lk.getDay()] + " " + dm(lk) + " ב־" + hhmm(lk)}</h3>
       ${PV && !sameCells(C.cells, PV.cells) ? `<button type="button" class="btn pri" data-sync="prev2wk" style="width:100%;margin:2px 0 8px">📋 להעתיק את האילוצים מהשבוע של ${dm(new Date(PV.key + "T00:00:00"))}</button>` : ""}
       <p class="hint">${PV ? "אפשר להתחיל מהשבוע הקודם ולשנות רק מה שחורג. " : ""}סמן רק מה שחשוב לך. כל השאר נשאר ריק.</p>
       <p class="hint" style="margin:0">ו׳ ערב עד ש׳ צהריים בסבב לפי ספר ההוגנות. שם רק חסימה או "מעדיף" משפיעים.</p>
       ${gridHTML(C.cells, ws, {fixed: G.tplOk || {}, pend: B.pend, meter: meterHTML(C.cells, B)})}
       <div class="syncbar">${nCells(C.cells) ? `<button type="button" class="btn sec sm" data-sync="clear">✕ לנקות הכל</button>` : ""}</div>
-      ${B.pend.length ? `<div class="alert sw">${B.pend.length === 1 ? "חסימה אחת" : B.pend.length + " חסימות"} מעבר ל־3 מחכות לאישור של ראש הצוות. עד האישור הן נחשבות "מעדיף שלא".</div>
+      ${B.pend.length ? `<div class="alert sw">${B.pend.length === 1 ? "חסימה אחת" : B.pend.length + " חסימות"} מעבר ל־3 מחכות לאישור של ראש הצוות. עד האישור הן נחשבות "מעדיף שלא". השאר חסום רק מה שבאמת אי אפשר, ככה הבקשות החשובות שלך מקבלות משקל.
+        <button type="button" class="btn sec sm" data-sync="pend2not" style="margin-top:6px">להפוך את ${B.pend.length} הנוספות ל"מעדיף שלא"</button></div>
         <label class="f">למה צריך יותר מ־3? (רק ראש הצוות רואה)<textarea id="creason">${esc(C.reasons || "")}</textarea></label>` : ""}
       <label class="f">הערה לראש הצוות (לא חובה)<textarea id="cnote2" placeholder="למשל: מעדיף לא שני לילות ברצף">${esc(C.note || "")}</textarea></label>
+      ${C.submitted && C.submitted >= (C.at || "") ? `<div class="alert ok" style="margin:8px 0 0">✓ הוגש ${dm(new Date(C.submitted))} ${hhmm(new Date(C.submitted))}. אפשר לשנות עד שהטיוטה יוצאת, ראש הצוות יראה את השינוי.</div>`
+        : `<button type="button" class="btn pri" id="csub" style="width:100%;margin-top:8px">✓ להגיש את האילוצים</button><p class="hint" style="margin:4px 0 0">כל שינוי נשמר לבד. "להגיש" אומר לראש הצוות שסיימת.</p>`}
       </div>`;
   } else if (consTab === "tpl") {
     const P = G.prof;
@@ -1164,13 +1169,14 @@ function viewCons(){
       <label class="f">לילות<select id="pf_np">${[[-1,"מעדיף כמה שפחות לילות"],[0,"ניטרלי"],[1,"מעדיף לילות"]].map(([v,l]) => `<option value="${v}"${P.nightPref == v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="f">מקסימום לילות בשבוע<select id="pf_n">${[0,1,2,3].map(v => `<option${P.maxN == v ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="f">הערה כללית על הסידור (לא חובה)<textarea id="pf_note" placeholder="למשל: מאוד נוח לי משמרות צהריים">${esc(P.note || "")}</textarea></label>
+      <label class="f">בקשות לתאריכים רחוקים (חופשה, אירוע)<textarea id="pf_fut" placeholder="למשל: 21.12 עד 22.12 חופש משפחתי, 23.12 רק לילה">${esc(P.future || "")}</textarea></label>
       <p class="hint savest">${esc(saveMsg)}</p></div>`;
   }
   const y0 = window.scrollY; view.innerHTML = h; window.scrollTo(0, y0);   // a tap re-renders; keep the guard where he was
   { const m = view.querySelector(".mmsg"); if (m && lastMeter && m.textContent !== lastMeter) m.parentElement.classList.add("flash"); lastMeter = m ? m.textContent : ""; }
   const gt = document.getElementById("gotpl"); if (gt) gt.onclick = () => { consTab = "tpl"; store.set("consTab", consTab); viewCons(); };
   view.querySelectorAll("[data-ct]").forEach(b => b.onclick = () => { consTab = b.dataset.ct; store.set("consTab", consTab); saveMsg = ""; viewCons(); });
-  const touch = () => { const t = new Date().toISOString(); if (consTab.startsWith("w")) G.cons[iso(W[consTab === "w0" ? 0 : 1])].at = t; saveGuard(); };
+  const touch = () => { const t = new Date().toISOString(); if (consTab.startsWith("w")) { const c = G.cons[iso(W[consTab === "w0" ? 0 : 1])]; c.at = t; if (reo) c.late = t; } saveGuard(); };
   view.querySelectorAll("[data-brush]").forEach(b => b.onclick = () => { brush = +b.dataset.brush; store.set("brush", brush); viewCons(); });
   view.querySelectorAll("[data-day]").forEach(b => b.onclick = () => {
     const cells = consTab === "tpl" ? G.tpl.cells : G.cons[iso(W[consTab === "w0" ? 0 : 1])].cells;
@@ -1188,6 +1194,8 @@ function viewCons(){
   view.querySelectorAll("[data-sync]").forEach(b => b.onclick = () => {
     const a = b.dataset.sync, wkKey = iso(W[0]);
     if (a === "clear") { if (!confirm("לנקות את כל הסימונים כאן?")) return; const c = curCells(); Object.keys(c).forEach(k => delete c[k]); if (consTab === "tpl") G.tpl.at = new Date().toISOString(); toast("נוקה"); }
+    if (a === "pend2not") { const key = iso(W[consTab === "w0" ? 0 : 1]), c = G.cons[key].cells, P = blockSplit(c, G.tplOk, (G.consOk || {})[key]).pend;
+      P.forEach(k => { if (k.endsWith("-all")) { const d = k.split("-")[0]; delete c[k]; for (let s2 = 0; s2 < 4; s2++) c[d + "-" + s2] = 2; } else c[k] = 2; }); toast("עודכן. נשארו 3 חסימות"); }
     if (a === "prev2wk") { const key = iso(W[0]), pv = prevWeekCells(G, key); if (!pv) return;
       if (nCells(G.cons[key].cells) && !confirm("להחליף את מה שסימנת השבוע באילוצים מהשבוע הקודם?")) return;
       G.cons[key].cells = Object.assign({}, pv.cells); toast("הועתק. שנה רק מה שחורג השבוע"); }
@@ -1203,10 +1211,15 @@ function viewCons(){
     if (consTab === "tpl") G.tpl.at = new Date().toISOString();
     touch(); viewCons(); });
   const cr = document.getElementById("creason"); if (cr) cr.oninput = () => { G.cons[iso(W[consTab === "w0" ? 0 : 1])].reasons = cr.value; touch(); };
+  const cs = document.getElementById("csub"); if (cs) cs.onclick = () => { const key = iso(W[consTab === "w0" ? 0 : 1]), c = G.cons[key], cells = c.cells || {};
+    const e = 28 - Object.keys(expandDays(cells)).length;
+    if (e > 0 && !confirm(`${e} משבצות ריקות = אתה זמין להן לשיבוץ. להגיש ככה?`)) return;
+    c.submitted = new Date().toISOString(); saveGuard(); toast("הוגש ✓"); viewCons(); };
   const cn = document.getElementById("cnote2"); if (cn) cn.oninput = () => { G.cons[iso(W[consTab === "w0" ? 0 : 1])].note = cn.value; touch(); };
   [["pf_n", "maxN", Number], ["pf_np", "nightPref", Number]].forEach(([id, k, f]) => {
     const el = document.getElementById(id); if (el) el.onchange = () => { G.prof[k] = f(el.value); G.prof.at = new Date().toISOString(); saveGuard(); }; });
   const pn = document.getElementById("pf_note"); if (pn) pn.oninput = () => { G.prof.note = pn.value; G.prof.at = new Date().toISOString(); saveGuard(); };
+  const pfu = document.getElementById("pf_fut"); if (pfu) pfu.oninput = () => { G.prof.future = pfu.value; G.prof.at = new Date().toISOString(); saveGuard(); };
 }
 
 // ---- "mine" additions: confirm next week, can't make it, my ledger ----
@@ -1727,14 +1740,17 @@ function viewAdmin(){
       // 23.11 layout: name + status chips on top, warnings, then a row of actions (it was squeezed into one column on a phone)
       const chip = (ok, txt) => `<span class="gch${ok ? " ok" : ""}">${ok ? "✓" : "○"} ${txt}</span>`;
       const hasCons = !!(g.cons && g.cons[ws] && g.cons[ws].at), hasTpl = !!(g.tpl && Object.keys(g.tpl.cells || {}).length);
-      const link = "";   // 23.11: no personal links in the interface
+      const ph = ((Object.entries((ROSTER && ROSTER.people) || {}).find(([, p]) => p.name === n) || [])[0] || "").split("@")[0];
+      const sub = !!(g.cons && g.cons[ws] && g.cons[ws].submitted), wtxt = `היי ${shortName(n)}, עוד לא הגשת אילוצים לשבוע ${dm(W[0])} 🙏 באפליקציה: אילוצים ← להגיש. ${location.origin + location.pathname}`;
+      const link = !sub && ph && ADOC.owner ? `<a class="ga" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(wtxt)}">📲 תזכורת</a>` : "";
+      const fut = (g.prof && g.prof.future) ? `<p class="hint" style="margin:4px 0 0">📅 לעתיד: ${esc(g.prof.future)}</p>` : "";
       return `<li class="grow"><div class="ghd"><button type="button" class="linkbtn" data-see="${esc(n)}">${esc(n)}</button><span class="gk">${kind}</span>${(g.push || []).length ? '<span title="התראות פעילות">🔔</span>' : ""}</div>
-        <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(hasCons, "אילוצים " + dm(W[0])) + (!hasCons && prevWeekCells(g, ws) ? `<span class="gch">⚠ לא הגיש, לפי ${dm(new Date(prevWeekCells(g, ws).key + "T00:00:00"))}</span>` : "") : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
+        <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(!!(g.cons && g.cons[ws] && g.cons[ws].submitted), "הוגש " + dm(W[0])) + (g.cons && g.cons[ws] && g.cons[ws].late ? `<span class="gch">✏️ עודכן אחרי הנעילה</span>` : "") + (hasCons && !(g.cons[ws].submitted) ? `<span class="gch">✍ התחיל, לא הגיש</span>` : "") + (!hasCons && prevWeekCells(g, ws) ? `<span class="gch">⚠ לא הגיש, לפי ${dm(new Date(prevWeekCells(g, ws).key + "T00:00:00"))}</span>` : "") : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
         ${(() => { const R = (ADOC.personal || {})[n]; if (!R) return ""; const t = [R.noEveAfterNight ? "אחרי לילה לא ערב" : "", R.maxN != null ? `עד ${R.maxN} לילות` : "", R.note || ""].filter(Boolean); return t.length ? `<p class="gnote">🌙 ${t.map(esc).join(" · ")}</p>` : ""; })()}
         ${g.prof && g.prof.note ? `<p class="gnote">💬 ${esc(g.prof.note)}</p>` : ""}
         ${pend.length ? `<div class="gwarn"><span>חסימה קבועה רביעית ומעלה: <b>${lbl(pend)}</b></span><button class="mebtn" data-appr="${esc(n)}">אשר</button></div>` : ""}
         ${wpend.map(([w, ks, why]) => `<div class="gwarn"><span>שבוע ${dm(w)}, חסימה רביעית ומעלה: <b>${lbl(ks)}</b>${why ? ` · "${esc(why)}"` : ""}</span><button class="mebtn" data-apw="${esc(n)}|${iso(w)}">אשר</button></div>`).join("")}
-        <div class="gacts">${reoBtn.replace('class="cal', 'class="ga')}${link}<button class="ga" data-rule="${esc(n)}">כלל אישי</button><button class="ga dim" data-kind="${esc(n)}">${kind === "קבוע" ? "← מתגבר" : "← קבוע"}</button></div></li>`; };
+        ${fut}<div class="gacts">${reoBtn.replace('class="cal', 'class="ga')}${link}<button class="ga" data-rule="${esc(n)}">כלל אישי</button><button class="ga dim" data-kind="${esc(n)}">${kind === "קבוע" ? "← מתגבר" : "← קבוע"}</button></div></li>`; };
     if (aWeek === 0 && adminWeeks().length > 1) h += `<div class="lockbar"><span>🔒 האילוצים ל־${dm(W[0])} נעולים</span><button type="button" class="ga" data-reopenall="1">פתח לכולם</button><button type="button" class="ga dim" data-reopenall="0">נעל</button></div>`;
 
     const TL = [...new Set(DIR.people.map(p => p.team).filter(Boolean))], AL = ADOC.alloc = ADOC.alloc || {};
@@ -2376,7 +2392,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "b44e1f0a643e";
+  const BUILD = "a57ac5d75d3a";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
