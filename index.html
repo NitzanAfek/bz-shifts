@@ -2107,14 +2107,15 @@ function rvAnswers(R){
 function reviewLead(d, el){
   const R0 = (ADOC.review || {})[d.ws], same = R0 && JSON.stringify(R0.out) === JSON.stringify(d.out);
   const box = document.createElement("div"); box.className = "card";
-  if (!R0 || R0.status === "published" && !same) {
+  if (!R0 || R0.status === "closed" || R0.status === "published" && !same) {
     box.innerHTML = `<h3>📝 בדיקה של הצוות לפני פרסום</h3><p class="hint" style="margin:0 0 8px">כל מי שבטיוטה מקבל התראה, נותן ציון 1 עד 5, יכול לכתוב הערה ולסמן ✋ על משמרת שלו. ההערות גלויות רק לך.</p>
-      <button type="button" class="btn pri" id="rvsend" style="width:100%">שלח לצוות לבדיקה (24 שעות)</button>`;
+      <button type="button" class="btn pri" id="rvsend" style="width:100%">שלח לצוות לבדיקה (24 שעות)</button>
+      <button type="button" class="btn sec" id="rvtest" style="width:100%;margin-top:6px">🧪 ניסיון: שלח רק אליי</button>`;
   } else {
     const R = Object.assign({ws: d.ws}, R0), A = rvAnswers(R), got = A.filter(x => x.a), avg = got.length ? (got.reduce((s, x) => s + x.a.score, 0) / got.length).toFixed(1) : "·";
     const cant = got.flatMap(x => (x.a.cant || []).map(k => [k, x.n]));
     const due = new Date(R.due), pub = R.status === "published";
-    box.innerHTML = `<div class="row"><h3>📝 ${pub ? "פורסם לצוות" : "בבדיקה אצל הצוות"} · גרסה ${R.v}</h3><span class="pill ${pub ? "ok" : "sw"}">${pub ? "פורסם" : "עד " + DAYN[due.getDay()] + " " + hhmm(due)}</span></div>
+    box.innerHTML = `${R.test ? `<div class="alert sw" style="margin:0 0 8px">🧪 ניסיון: נשלח רק אליך. בלשונית "עכשיו" תראה את מה שהשומרים יראו. <button type="button" class="btn sec sm" id="rvend">סיים ניסיון</button></div>` : ""}<div class="row"><h3>📝 ${pub ? "פורסם לצוות" : "בבדיקה אצל הצוות"} · גרסה ${R.v}</h3><span class="pill ${pub ? "ok" : "sw"}">${pub ? "פורסם" : "עד " + DAYN[due.getDay()] + " " + hhmm(due)}</span></div>
       <div class="stats s4" style="grid-template-columns:repeat(3,1fr)"><div><b>${avg}</b><span>ציון ממוצע</span></div><div><b>${got.length}/${A.length}</b><span>ענו</span></div><div><b>${cant.length}</b><span>✋ בקשות</span></div></div>
       <ul class="list" style="margin-top:6px">${A.map(x => `<li><div class="s"><b>${esc(shortName(x.n))} ${x.a ? FACES[x.a.score - 1] : ""}</b><span>${x.a ? [...(x.a.cant || []).map(k => "✋ " + DAYN[+k.split("-")[0]] + " " + SH[+k.split("-")[1]]), x.a.note ? `"${esc(x.a.note)}"` : ""].filter(Boolean).join(" · ") || "בלי הערות" : x.reg ? (x.old ? "ענה על גרסה קודמת" : "עוד לא ענה") : "לא באפליקציה"}</span></div></li>`).join("")}</ul>
       ${pub ? "" : `<div class="actions">${same ? "" : `<button type="button" class="btn sec" id="rvsend">שלח גרסה ${R.v + 1} לבדיקה</button>`}<button type="button" class="btn sec" id="rvref">רענן תשובות</button><button type="button" class="btn pri" id="rvpub">פרסם לכולם${A.length - got.length ? ` (${A.length - got.length} לא ענו)` : ""}</button></div>`}`;
@@ -2127,10 +2128,15 @@ function reviewLead(d, el){
     const L = (ADOC.locks = ADOC.locks || {})[d.ws] = Object.assign({}, (ADOC.locks || {})[d.ws] || {});   // what the team sees cannot move under them
     d.out.forEach((pi, i) => { if (pi >= 0) L[Math.floor(i / 4) + "-" + (i % 4)] = d.names[pi]; });
     saveAdmin(); toast("נשלח. כל אחד יקבל התראה בדקות הקרובות"); drawDraft(); };
+  const tst = box.querySelector("#rvtest"); if (tst) tst.onclick = () => { const now = new Date(), prev = (ADOC.review || {})[d.ws], mine = (DIR.people.find(p => p.n === TEAM_LABEL) || {}).n || me;
+    ADOC.review = ADOC.review || {}; ADOC.review[d.ws] = {v: (prev ? prev.v : 0) + 1, post: d.post, names: [mine], out: d.out, sentAt: now.toISOString(), due: new Date(+now + 24 * 36e5).toISOString(), status: "open", test: true};
+    saveAdmin(); toast("נשלח רק אליך. ההתראה תגיע בדקה הקרובה"); drawDraft(); };
+  const end = box.querySelector("#rvend"); if (end) end.onclick = () => { ADOC.review[d.ws].status = "closed"; saveAdmin(); toast("הניסיון הסתיים"); drawDraft(); };
   const ref = box.querySelector("#rvref"); if (ref) ref.onclick = async () => { const toks = Object.keys(ADOC.guards || {}), got = await fsMany(toks.map(t => "guards/" + t));
     toks.forEach(t => { GDOCS[ADOC.guards[t]] = Object.assign({token: t}, got["guards/" + t] || {}); }); toast("עודכן"); drawDraft(); };
   const pb = box.querySelector("#rvpub"); if (pb) pb.onclick = () => { const R = ADOC.review[d.ws], miss = rvAnswers(Object.assign({ws: d.ws}, R)).filter(x => !x.a).length;
     if (miss && !confirm(`${miss} עוד לא ענו. לפרסם בכל זאת?`)) return;
+    if (R.test) { R.status = "closed"; saveAdmin(); toast("בניסיון: כאן היה מתפרסם לכולם. הניסיון הסתיים"); drawDraft(); return; }
     R.status = "published"; R.publishedAt = new Date().toISOString();
     const aa = document.getElementById("aacc"); if (aa) aa.click(); else { saveAdmin(); drawDraft(); } toast("פורסם. הצוות יקבל התראה"); };
 }
@@ -2392,7 +2398,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "a57ac5d75d3a";
+  const BUILD = "9d10480447d7";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
