@@ -1548,7 +1548,10 @@ function schedule(ws, post, people, opt){
   people.forEach(p => { const soft = Object.values(p.cells).filter(v => v === 1 || v === 2).length; p.w = Math.min(1, 6 / Math.max(1, soft)); });
   const core = people.filter(p => p.kind === "core");
   const q = core.slice().sort((a, b) => (a.led.last3 - b.led.last3) || (b.led.sh - a.led.sh));   // longest since 3 days off first
-  q.forEach((p, r) => p.qRank = core.length > 1 ? r / (core.length - 1) : 0);
+  q.forEach((p, r) => { p.qRank = core.length > 1 ? r / (core.length - 1) : 0; p.qPos = r; });
+  // 7.12 (Nitzan): spare capacity (e.g. a full floater: 30 places for 28 shifts) = that many regulars get a 3rd day off,
+  // and they are the first in the queue (longest since their last 3 days off), not whoever the search happens to pick.
+  const K3 = Math.max(0, people.reduce((a, p) => a + p.cap, 0) - 28);
   const ok = (p, sl) => (p.cells[sl.d + "-" + sl.s] || 0) !== 3;
   function evaluate(out){
     const st = people.map(() => ({cnt: 0, nt: 0, fri: 0, sat: 0, vol: 0, days: new Set(), sl: []}));
@@ -1592,7 +1595,9 @@ function schedule(ws, post, people, opt){
         prevS = s;
         // 3 nights in a row is fine (Nitzan, 21.11): some guards prefer nights
         prev = s.en; }
-      if (p.kind === "core" && x.cnt <= 4 && p.qRank === 0) cost -= 2;   // 3 days off for the first in line: minus 2
+      if (p.kind === "core" && x.cnt <= 4) cost += p.qPos < K3 ? -25 : 25;   // 7.12: 3 days off go to the first K3 in the queue
+      // 7.12: spread nights evenly this week (convex: 2+2+1 beats 3+1+1), unless he asked for nights
+      if (p.prof.nightPref !== 1) cost += 6 * x.nt * x.nt;
     });
     [["nt", 2], ["fri", 2], ["sat", 2]].forEach(([k, Wt]) => {
       const grp = people.map((p, i) => [p, i]).filter(([p]) => p.kind === "core" && !(k === "nt" && p.prof.nightPref === 1));
@@ -2473,7 +2478,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "90fcb13232ee";
+  const BUILD = "f7c36f9bcb17";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
