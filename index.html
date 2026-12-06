@@ -1577,8 +1577,9 @@ function schedule(ws, post, people, opt){
       const mN = (p.rules || {}).maxN != null ? p.rules.maxN : p.prof.maxN;   // a lead's rule wins over the guard's own setting
       if (mN != null && x.nt > mN) cost += ((p.rules || {}).maxN != null ? 50 : 3) * (x.nt - mN);   // nights over his own maximum = like "prefer not"
       // 3.12 (Yossi): fairness catches up on nights over several weeks, never 3 nights in one week. Only a guard who marked a night as "prefer" can get a 3rd.
-      const nightLover = p.prof.nightPref === 1 || Object.entries(p.cells).some(([k2, v2]) => k2.endsWith("-3") && v2 === 1);
-      if (!nightLover && x.nt > 2) { cost += 80 * (x.nt - 2); flags.push(`${p.n}: ${x.nt} לילות בשבוע אחד (מעל 2)`); }
+      // 7.12: one night marked "prefer" (Yossi's Saturday night) does not license 3 nights. Max = 2, or the number of nights he asked for.
+      const nCap = p.prof.nightPref === 1 ? 7 : Math.max(2, Object.entries(p.cells).filter(([k2, v2]) => k2.endsWith("-3") && v2 === 1).length);
+      if (x.nt > nCap) { cost += 80 * (x.nt - nCap); flags.push(`${p.n}: ${x.nt} לילות בשבוע אחד (מעל ${nCap})`); }
       const sl = x.sl.sort((a, b) => a.st - b.st); let prev = p.lastEnd, prevS = null, run = 0, prevN = -9; const R = p.rules || {};
       for (const s of sl) { const gap = s.st - prev;
         // 1.12: back to back (12 hours straight) never happens. It is a rule, not a preference.
@@ -2470,7 +2471,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "70283ca1caee";
+  const BUILD = "d8c1632f8cf3";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
