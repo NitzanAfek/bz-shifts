@@ -2203,7 +2203,9 @@ function reviewGuardHTML(){
   const reason = k => { const c = why[k]; if (!c) return "חושב מחדש בגרסה הבאה של הטיוטה.";
     if (typeof c.busy === "number") return [c.b ? `${c.b} לא זמינים` : "", c.busy ? `${c.busy} כבר משובצים באותו יום` : "", c.full ? `${c.full} כבר עם 5 משמרות` : ""].filter(Boolean).join(", ") + ".";   // a draft sent before 7.12
     const L = [];
-    if (C[k] === 3) L.push("סימנת ⛔, אבל זו חסימה רביעית ומעלה שלא אושרה, אז היא נחשבה ↓.");
+    if (C[k] === 3) { const pend = blockSplit(cons, GDOC.tplOk, (GDOC.consOk || {})[key]).pend, d0 = k.split("-")[0];
+      L.push(pend.includes(k) || pend.includes(d0 + "-all") ? "סימנת ⛔, אבל זו חסימה רביעית ומעלה שלא אושרה, אז היא נחשבה ↓."
+        : "⚠ זו חסימה מאושרת שלך, ואסור היה לשבץ אותך עליה. סמן ✋ על המשמרת, וראש הצוות יתקן לפני הפרסום."); }
     const who = [];
     if (c.b) who.push(`${c.b} חסמו את המשמרת הזו`);
     (c.off || []).forEach(n => who.push(`${shortName(n)} מתגבר אצלנו רק בימים אחרים`));
@@ -2468,7 +2470,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "efc928700697";
+  const BUILD = "70283ca1caee";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
