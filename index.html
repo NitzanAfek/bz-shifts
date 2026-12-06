@@ -97,6 +97,8 @@ td.sw small{color:var(--swap)}td.nt small{color:var(--note)}
 .faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.faces button{border:1px solid var(--line);background:var(--soft);border-radius:12px;font-size:24px;padding:6px 0;display:grid;justify-items:center}
 .faces button small{font-size:11px;color:var(--muted)}.faces button[aria-pressed="true"]{border-color:var(--acc);background:var(--accbg)}
 td.rvflag{outline:3px solid var(--bad)!important;outline-offset:-3px}
+.fbr{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.fbr button{border:2px solid var(--c,var(--line));background:var(--card);color:var(--c,var(--muted));border-radius:999px;padding:5px 14px;font-weight:800;font-size:14px}
+.fbr button[aria-pressed="true"]{background:var(--c,var(--muted));color:#fff}.fpg b small{display:block;font-size:10.5px;color:var(--muted);font-weight:400}
 .fpl{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:8px 0 4px}.fpl i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
 .fpg{display:grid;grid-template-columns:64px repeat(7,1fr) 74px;gap:4px;align-items:center;margin:4px 0}.fpg b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fpg button{height:32px;border-radius:8px;border:1px solid var(--line);background:var(--soft);font-weight:800;font-size:13px;color:var(--muted);padding:0}
@@ -1616,7 +1618,7 @@ function draftText(d){
   if (fairSlots(d).length) t += `\n\n⚖ = אין מתנדב למשמרת שבת, שובץ לפי ספר ההוגנות (מי שהכי מזמן לא עשה שבת)`;
   return t;
 }
-let aWeek = 0, aPost = "", aCaps = {}, fOpen = "", fWeek = 0;
+let aWeek = 0, aPost = "", aCaps = {}, fOpen = "", fWeek = 0, fpBrush = store.get("fpBrush", "ניצן");
 // 6.12: a floater can move between teams inside a week. floatPlan[week][name] = {byDay: {"0": "ניצן", "5": "זהר"}}.
 // Older entries {team, days} read the same way (no days = all 7 with that team).
 const TEAM_COLORS = {"ניצן": "#3E7CB1", "חי": "#2E9C7A", "זהר": "#D9822B", "שוקי": "#8A63D2"};
@@ -1632,9 +1634,16 @@ function weekFloaters(wk){
   ADOC.wkFlo = ADOC.wkFlo || {};
   const plan = ADOC.owner ? Object.fromEntries(Object.entries(((ADOC.floatPlan || {})[wk]) || {}).map(([n, o]) => [n, Object.entries(fpMap(o)).filter(([, t]) => t === TEAM_LABEL).map(([d]) => +d).sort()]).filter(([, ds]) => ds.length).map(([n, ds]) => [n, {n: Math.min(5, ds.length), days: ds}]))
     : (((ADOC.floatPlanMine || {})[wk]) || {});
-  if (!ADOC.wkFlo[wk]) { const o = {}; Object.entries(aCaps).forEach(([n, c]) => { if (c > 0) o[n] = {n: c, days: []}; }); return Object.assign(o, plan); }
-  for (const [n, o] of Object.entries(plan)) if (!ADOC.wkFlo[wk][n]) ADOC.wkFlo[wk][n] = o;   // the lead's own edits win
-  return ADOC.wkFlo[wk];
+  const own = ADOC.wkFlo[wk] || {};
+  if (!Object.keys(plan).length) { if (!ADOC.wkFlo[wk]) { const o = {}; Object.entries(aCaps).forEach(([n, c]) => { if (c > 0) o[n] = {n: c, days: []}; }); return o; } return own; }
+  // 6.12: days come from the split; the lead's extras (shifts, cells, note) stay
+  const out = {}; for (const [n, o] of Object.entries(plan)) { const x = own[n] || {}; out[n] = Object.assign({}, o, x.shifts ? {shifts: x.shifts} : {}, x.cells ? {cells: x.cells} : {}, x.note ? {note: x.note} : {}); }
+  return out;
+}
+// 6.12: a core guard lent to another team for some days (floatPlan) is blocked on those days in his own team
+function lentDays(wk, n){
+  if (ADOC.owner) return Object.entries(fpMap(((ADOC.floatPlan || {})[wk] || {})[n])).filter(([, t]) => t !== TEAM_LABEL).map(([d]) => +d);
+  return (((ADOC.lentOut || {})[wk] || {})[n]) || [];
 }
 // 23.11: a floater's shifts = the days marked for him (one per day, max 5). Old entries from the +/- counter
 // ("1, any day") read the same way, so Harel's 7 open days give him up to 5, not 1.
@@ -1768,12 +1777,13 @@ function viewAdmin(){
         return `<div class="card"><h3>צוותים</h3><p class="hint" style="margin:0">שינוי נכנס לכל האפליקציה תוך דקה.</p>
           <div class="tgrid">${[...TL, "מתגבר"].map(t => `<div class="tcol"><b>${t === "מתגבר" ? "מתגברים" : "צוות " + t}</b>${ppl.filter(p => cur(p) === t).map(p => `<label class="trow"><span>${esc(shortName(p.n))}</span><select data-tassign="${esc(p.n)}">${[...TL, "מתגבר"].map(x => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select></label>`).join("") || '<span class="hint">אין</span>'}</div>`).join("")}</div></div>
         <div class="card"><div class="row"><h3>מתגברים לשבוע</h3><div class="wkbar">${AWk.map((w, i) => `<button type="button" data-fweek="${i}" aria-pressed="${fWeek === i}">${dm(w)}</button>`).join("")}</div></div>
-          <p class="hint" style="margin:0">לחיצה על יום מחליפה צוות. כמה צבעים בשורה = מתגבר שמתחלק בין צוותים.</p>
-          <div class="fpl">${TL.map(t => `<span><i style="background:${TEAM_COLORS[t] || "#888"}"></i>${t}</span>`).join("")}</div>
+          <p class="hint" style="margin:0">בחר צוות, ואז לחץ על הימים שלו. כמה צבעים בשורה = מתגבר שמתחלק בין צוותים.</p>
+          <div class="fbr">${[...TL, "✕"].map(t => `<button type="button" data-fbr="${t}" aria-pressed="${fpBrush === t}" style="${t !== "✕" ? `--c:${TEAM_COLORS[t] || "#888"}` : ""}">${t === "✕" ? "✕ ניקוי" : t}</button>`).join("")}</div>
           <div class="fpg fph"><b></b>${DAYN.map((dn, d) => `<span>${"אבגדהוש"[d]}׳</span>`).join("")}<span></span></div>
-          ${flo2.map(n => { const m = fpMap(FP[n]), cnt = Object.keys(m).length, teams = new Set(Object.values(m));
-            return `<div class="fpg"><b>${esc(shortName(n))}</b>${DAYN.map((dn, d) => { const t = m[d]; return `<button type="button" data-fpc="${esc(n)}|${d}" style="${t ? `background:${TEAM_COLORS[t] || "#888"};color:#fff;border-color:transparent` : ""}">${t ? t.slice(0, 1) : "·"}</button>`; }).join("")}
+          ${[...flo2, ...Object.keys(FP).filter(n => !flo2.includes(n))].map(n => { const m = fpMap(FP[n]), cnt = Object.keys(m).length, teams = new Set(Object.values(m)), home = (DIR.people.find(p => p.n === n) || {}).team;
+            return `<div class="fpg"><b>${esc(shortName(n))}${!flo2.includes(n) && home ? `<small>צוות ${esc(home)}</small>` : ""}</b>${DAYN.map((dn, d) => { const t = m[d]; return `<button type="button" data-fpc="${esc(n)}|${d}" style="${t ? `background:${TEAM_COLORS[t] || "#888"};color:#fff;border-color:transparent` : ""}">${t ? t.slice(0, 1) : "·"}</button>`; }).join("")}
               <span class="fpn${cnt > 5 ? " over" : ""}">${cnt ? cnt + (teams.size > 1 ? " · " + teams.size + " צוותים" : "") : ""}</span></div>`; }).join("")}
+          <label class="f" style="margin-top:8px">תגבור מאיש צוות קבוע (לימים בודדים)<select id="fpadd"><option value="">בחר…</option>${ppl.filter(p => p.type !== "floater" && !FP[p.n]).map(p => `<option value="${esc(p.n)}">${esc(p.n)} · צוות ${esc(cur(p))}</option>`).join("")}</select></label>
           ${flo2.some(n => Object.keys(fpMap(FP[n])).length > 5) ? `<p class="hint" style="color:var(--bad);margin:6px 0 0">⚠ מתגבר עם יותר מ־5 ימים בבונקר: יקבל לכל היותר 5 משמרות.</p>` : ""}</div>`; })()}
       <div class="card"><label class="f">הוסף שומר לרשימה<select id="addg"><option value="">בחר…</option>${DIR.people.filter(p => !p.left && !core.includes(p.n) && !flo.includes(p.n)).map(p => `<option>${esc(p.n)}</option>`).join("")}</select></label>
       <p class="hint">קבוע = 5 משמרות ו־2 ימי חופש. מתגבר = משלים את 28 המשמרות. "עוד לא מילא" אחרי שלישי 12:00 = כדאי תזכורת.</p></div>
@@ -1789,11 +1799,7 @@ function viewAdmin(){
     const oo = fOpen ? (WK[fOpen] || {n: 0, days: []}) : null;
     h += `<div class="card"><div class="plhd"><h3>טיוטה לשבוע ${dm(W[0])}</h3><select id="apost" aria-label="עמדה">${(DIR.rotation || []).map(p => `<option${p === post ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
       <p class="hint" style="margin:0">${core.length} קבועים × 5 = ${28 - needed}. מתגברים: <b>${fTot}</b> מתוך <b>${Math.max(0, needed)}</b> שחסרות.</p>
-      <h3 style="margin:4px 0 0">מי מתגבר אותי השבוע?</h3>
-      <div class="fpick">${allFlo.map(n => { const c = fCap(WK[n]); return `<button type="button" data-fpick="${esc(n)}" class="${c ? "has" : ""}" aria-pressed="${fOpen === n}">${esc(n)}${c ? ` · ${c}` : ""}</button>`; }).join("")}</div>
-      ${oo ? `<div class="fopen"><b>באילו ימים ${esc(fOpen)} מתגבר אותי?</b><div class="fdays">${DAYN.map((dn, d) => `<button type="button" data-fd="${esc(fOpen)}|${d}" aria-pressed="${oo.days.includes(d)}">${dn}</button>`).join("")}</div>
-        <b>באילו משמרות?</b><div class="fdays" style="grid-template-columns:repeat(4,1fr)">${SH.map((sn, si) => `<button type="button" data-fsh="${esc(fOpen)}|${si}" aria-pressed="${!oo.shifts || oo.shifts.includes(si)}">${sn}</button>`).join("")}</div>
-        <p class="hint" style="margin:0">כל יום מסומן = משמרת אחת שלו אצלך, רק במשמרות המסומנות.</p></div>` : ""}
+      <p class="hint" style="margin:4px 0 8px">${Object.keys(WK).filter(n => fCap(WK[n])).length ? "מתגברים: " + Object.keys(WK).filter(n => fCap(WK[n])).map(n => `<b>${esc(shortName(n))}</b> (${(WK[n].days || []).map(d => "אבגדהוש"[d] + "׳").join(" ") || fCap(WK[n])})`).join(" · ") : "אין מתגברים לשבוע הזה."} נקבע בשומרים ← מתגברים לשבוע.</p>
       <button type="button" class="btn pri" id="arun">בנה טיוטה</button></div><div id="aout"></div>`;
   } else {
     // 23.11: one table, colored against the team average; Shabbat order first; the full board folded
@@ -1823,11 +1829,14 @@ function viewAdmin(){
   view.querySelectorAll("[data-fweek]").forEach(b => b.onclick = () => { fWeek = +b.dataset.fweek; viewAdmin(); });
   const fwk = () => iso(adminWeeks()[Math.min(fWeek, adminWeeks().length - 1)]);
   let fpT = null;
-  view.querySelectorAll("[data-fpc]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fpc.split("|"), FP = ADOC.floatPlan[fwk()], TLc = ["ניצן", "זהר", "חי", "שוקי"];
-    const m = Object.assign({}, fpMap(FP[n])), i = m[d] ? TLc.indexOf(m[d]) : -1, nx = TLc[i + 1];   // none -> ניצן -> זהר -> חי -> שוקי -> none
-    if (nx) m[d] = nx; else delete m[d];
-    if (Object.keys(m).length) FP[n] = {byDay: m}; else delete FP[n];
+  view.querySelectorAll("[data-fbr]").forEach(b => b.onclick = () => { fpBrush = b.dataset.fbr; store.set("fpBrush", fpBrush); viewAdmin(); });
+  view.querySelectorAll("[data-fpc]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fpc.split("|"), FP = ADOC.floatPlan[fwk()];
+    const m = Object.assign({}, fpMap(FP[n]));
+    if (fpBrush === "✕" || m[d] === fpBrush) delete m[d]; else m[d] = fpBrush;   // the selected team paints the day; the same team again clears it
+    const isFlo = DIR.people.some(p => p.n === n && p.type === "floater");
+    if (Object.keys(m).length || !isFlo) FP[n] = {byDay: m}; else delete FP[n];
     clearTimeout(fpT); fpT = setTimeout(saveAdmin, 800); viewAdmin(); });
+  const fpa = document.getElementById("fpadd"); if (fpa) fpa.onchange = () => { if (!fpa.value) return; ADOC.floatPlan[fwk()][fpa.value] = {byDay: {}}; saveAdmin(); viewAdmin(); };
   view.querySelectorAll("[data-hideph]").forEach(b => b.onclick = async () => { if (!confirm("להסיר את המספר הזה מרשימת השומרים?")) return;
     ADOC.hiddenPhones = ADOC.hiddenPhones || {}; ADOC.hiddenPhones[b.dataset.hideph] = new Date().toISOString().slice(0, 10); await saveAdmin(); viewAdmin(); });
   view.querySelectorAll("[data-off]").forEach(b => b.onclick = async () => { const n = b.dataset.off;
@@ -1916,7 +1925,7 @@ function viewAdmin(){
         if (!o || !o.days.length) return cells;   // "שלישי בלבד": every other day is blocked
         const c = Object.assign({}, cells); for (let d = 0; d < 7; d++) if (!o.days.includes(d)) for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; return c; };
       const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]),
-        shab: shabHist(n, ws), cells: withOffLocks(iso(ws), n, kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws))), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
+        shab: shabHist(n, ws), cells: (c => { lentDays(iso(ws), n).forEach(d => { for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; }); return c; })(withOffLocks(iso(ws), n, kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)))), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
       const ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
       const LKS = ((ADOC.locks || {})[iso(ws)]) || {}, locks = {};
       for (const [k, n] of Object.entries(LKS)) { const [dd, s_] = k.split("-").map(Number), idx = n === "—" ? -1 : ppl.findIndex(p => same(p.n, n)); if (n === "—" || idx >= 0) locks[dd * 4 + s_] = idx; }
@@ -2367,7 +2376,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "2f96ac54b4e8";
+  const BUILD = "b44e1f0a643e";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
