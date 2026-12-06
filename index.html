@@ -2179,7 +2179,8 @@ function reviewGuardHTML(){
   const mine = ((GDOC.review || {})[RV.ws]) || {}, done = mine.v === RV.v, cant = new Set(done ? (mine.cant || []) : (rvDraftCant || []));
   if (done) return `<div class="card rvg"><b>✓ תודה, הציון שלך על טיוטת ${dm(new Date(RV.ws + "T00:00:00"))} נשלח (${FACES[mine.score - 1]})</b><p class="hint" style="margin:4px 0 0">אפשר לשנות עד שהסידור מתפרסם. <button type="button" class="linkbtn" id="rvedit">לשנות</button></p></div>`;
   const ismine = i => i >= 0 && same(RV.names[i], me), key = RV.ws, ws = new Date(key + "T00:00:00");
-  const cons = (GDOC.cons && GDOC.cons[key] && Object.keys(GDOC.cons[key].cells || {}).length) ? GDOC.cons[key].cells : ((prevWeekCells(GDOC, key) || {}).cells || {});
+  const subm = !!(GDOC.cons && GDOC.cons[key] && Object.keys(GDOC.cons[key].cells || {}).length), pvw = subm ? null : prevWeekCells(GDOC, key);
+  const cons = subm ? GDOC.cons[key].cells : ((pvw || {}).cells || {});
   const C = expandDays(cons), my = new Set(), why = ((RV.why || {})[(RV.names || []).find(n => same(n, me)) || ""]) || {};
   RV.out.forEach((i, idx) => { if (ismine(i)) my.add(Math.floor(idx / 4) + "-" + (idx % 4)); });
   let g = `<div class="grid7 g2 rvgrid"><span></span>${SH.map(x => `<span class="h">${x}</span>`).join("")}`;
@@ -2212,7 +2213,8 @@ function reviewGuardHTML(){
     ${g}${hard.length ? `<div class="rvwhy"><b>למה שובצת על ↓ או ⛔</b>${hard.map(k => `<p><span class="tg st${C[k]}">${STATES[C[k]]}</span> ${DAYN[+k.split("-")[0]]} ${SH[+k.split("-")[1]]}: ${reason(k)}</p>`).join("")}<p class="hint" style="margin:4px 0 0">לא מסתדר? לחץ על המשמרת למעלה (✋) וכתוב הערה.</p></div>` : `<p class="hint rvok">✓ לא שובצת על אף "מעדיף שלא" או חסימה.</p>`}`;
   const due = new Date(RV.due);
   return `<div class="card rvg"><h3>📝 טיוטת הסידור לשבוע ${dm(new Date(RV.ws + "T00:00:00"))} מחכה לך</h3>
-    <p class="hint" style="margin:0 0 6px">עד ${DAYN[due.getDay()]} ${hhmm(due)}. כמו במסך האילוצים: ↑ מעדיף, ↓ מעדיף שלא, ⛔ חסום. 🛡 = שובצת.</p>${t}
+    <p class="hint" style="margin:0 0 6px">עד ${DAYN[due.getDay()]} ${hhmm(due)}. כמו במסך האילוצים: ↑ מעדיף, ↓ מעדיף שלא, ⛔ חסום. 🛡 = שובצת.</p>
+    ${subm ? "" : `<div class="alert sw" style="margin:0 0 8px">לא הגשת אילוצים לשבוע הזה, אז שובצת ${pvw ? "לפי האילוצים שהגשת לשבוע " + dm(new Date(pvw.key + "T00:00:00")) : "בלי אילוצים"}. מה שמופיע כאן הוא לפיהם.</div>`}${t}
     <p style="margin:10px 0 4px;font-weight:700">כמה הסידור הזה עובד בשבילך?</p>
     <div class="faces">${FACES.map((f, i) => `<button type="button" data-rvs="${i + 1}" aria-pressed="${rvScore === i + 1}">${f}<small>${i + 1}</small></button>`).join("")}</div>
     <textarea id="rvnote" placeholder="הערה (לא חובה, רק ניצן רואה)" style="margin-top:8px">${esc(rvNote)}</textarea>
@@ -2457,7 +2459,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "13a93c44789d";
+  const BUILD = "20a659d88bd4";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
