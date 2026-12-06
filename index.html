@@ -1540,7 +1540,8 @@ function effCells(g, ws){
   return cells;
 }
 function schedule(ws, post, people, opt){
-  const LK = (opt && opt.locks) || {};   // 1.12: {slotIndex: personIndex | -1 (kept for a floater from another team)}
+  const LK = (opt && opt.locks) || {};
+  const WT = Object.assign({not: 3, pref: 1}, (opt && opt.w) || {});   // 7.12: weights, so the lead can see 3 alternatives   // 1.12: {slotIndex: personIndex | -1 (kept for a floater from another team)}
   // people: [{n, kind, cap, cells, prof, led, lastEnd}]
   const slots = []; for (let d = 0; d < 7; d++) for (let s = 0; s < 4; s++) slots.push({d, s, st: d*24 + START[s], en: d*24 + START[s] + 6, i: d*4 + s});
   people.forEach(p => p.cap = Math.min(5, p.cap));   // Nitzan, 22.11: nobody gets a 6th shift; an empty slot is shown as a gap instead
@@ -1567,7 +1568,7 @@ function schedule(ws, post, people, opt){
       // Shabbat rotation (Nitzan + Eliran, 22.11): everyone marks Friday evening to Saturday noon "prefer not", so there it
       // barely counts and the fairness book decides. A volunteer ("prefer", like Omer) gets them first.
       const askDay = [0, 1, 2, 3].every(q => (p.cells[sl.d + "-" + q] || 0) >= 2);   // a whole day asked off keeps its full weight, also on Shabbat
-      if (v === 2) cost += askDay ? 4 : shab ? 0.5 : 3; if (v === 1) cost -= shab ? 3 : 1;
+      if (v === 2) cost += askDay ? Math.max(4, WT.not) : shab ? 0.5 : WT.not; if (v === 1) cost -= shab ? 3 : WT.pref;
       if (sl.s === 3) { if (p.prof.nightPref === 1) cost -= 1; if (p.prof.nightPref === -1) cost += 3; }
       if (p.kind === "floater") cost += 1;
       if (shab && p.shab && v !== 1) {   // Shabbat by history: last week = 6, two weeks ago = 3, the same slot as last week = 4 more
@@ -1596,6 +1597,8 @@ function schedule(ws, post, people, opt){
         // 3 nights in a row is fine (Nitzan, 21.11): some guards prefer nights
         prev = s.en; }
       if (p.kind === "core" && x.cnt <= 4) cost += p.qPos < K3 ? -25 : 25;   // 7.12: 3 days off go to the first K3 in the queue
+      // 7.12 (Nitzan): who got 3 days off takes the shifts the rest of the team marked "prefer not", before anyone else is broken
+      if (p.kind === "core" && x.cnt <= 4) x.sl.forEach(s2 => { const k2 = s2.d + "-" + s2.s; cost -= 2 * people.filter((q, j) => j !== pi && (q.cells[k2] || 0) === 2).length; });
       // 7.12: spread nights evenly this week (convex: 2+2+1 beats 3+1+1), unless he asked for nights
       if (p.prof.nightPref !== 1) cost += 6 * x.nt * x.nt;
     });
@@ -2478,7 +2481,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "f7c36f9bcb17";
+  const BUILD = "c8dc838c66d6";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
