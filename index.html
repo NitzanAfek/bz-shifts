@@ -1128,6 +1128,17 @@ function prevWeekCells(g, key){
   const ks = Object.keys((g && g.cons) || {}).filter(k => k < key && Object.keys(g.cons[k].cells || {}).length).sort();
   return ks.length ? {key: ks[ks.length - 1], cells: g.cons[ks[ks.length - 1]].cells} : null;
 }
+// 7.12 (Yossi): whatever the guard filled in counts, submitted or not, in whatever tab. The week he filled > the most
+// recent of (an old template he edited, his previous week). Yossi filled the template tab on 6.12 and it was ignored.
+function consSource(g, key){
+  const wk = g && g.cons && g.cons[key];
+  if (wk && Object.keys(wk.cells || {}).length) return {cells: wk.cells, src: "week"};
+  const pv = prevWeekCells(g, key), tp = g && g.tpl && Object.keys(g.tpl.cells || {}).length ? g.tpl : null;
+  const pvAt = pv ? ((g.cons[pv.key] || {}).at || pv.key) : "";
+  if (tp && (!pv || (tp.at || "") > pvAt)) return {cells: tp.cells, src: "tpl", at: tp.at};
+  if (pv) return {cells: pv.cells, src: "prev", key: pv.key};
+  return {cells: {}, src: "none"};
+}
 function viewCons(){
   if (!me) { view.innerHTML = `<div class="card"><h2>אילוצים</h2><p class="hint">קודם בחר את השם שלך.</p><button type="button" class="btn pri" id="setme">בחירת שם</button></div>`; document.getElementById("setme").onclick = pickMe; return; }
   if (!FBC || !TOKEN) { viewConsLegacy();
@@ -1522,8 +1533,7 @@ async function makeLink(n){
 }
 function effCells(g, ws){
   const wk = g.cons && g.cons[iso(ws)];
-  const pv = wk ? null : prevWeekCells(g, iso(ws));   // 6.12: no template; not submitted = his latest earlier week (⚠ in the team tab)
-  const raw = Object.assign({}, wk ? wk.cells : (pv ? pv.cells : {}));
+  const raw = Object.assign({}, consSource(g, iso(ws)).cells);   // 7.12: what he filled, wherever he filled it
   const pend = blockSplit(raw, g.tplOk, wk ? (g.consOk || {})[iso(ws)] : false).pend;
   const cells = expandDays(raw);
   pend.forEach(k => { if (k.endsWith("-all")) { const d = k.split("-")[0]; for (let s = 0; s < 4; s++) cells[d + "-" + s] = 2; } else cells[k] = 2; });   // waiting for approval = prefer not
@@ -1751,7 +1761,7 @@ function viewAdmin(){
       const link = !sub && ph && ADOC.owner ? `<a class="ga" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(wtxt)}">📲 תזכורת</a>` : "";
       const fut = (g.prof && g.prof.future) ? `<p class="hint" style="margin:4px 0 0">📅 לעתיד: ${esc(g.prof.future)}</p>` : "";
       return `<li class="grow"><div class="ghd"><button type="button" class="linkbtn" data-see="${esc(n)}">${esc(n)}</button><span class="gk">${kind}</span>${(g.push || []).length ? '<span title="התראות פעילות">🔔</span>' : ""}</div>
-        <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(!!(g.cons && g.cons[ws] && g.cons[ws].submitted), "הוגש " + dm(W[0])) + (g.cons && g.cons[ws] && g.cons[ws].late ? `<span class="gch">✏️ עודכן אחרי הנעילה</span>` : "") + (hasCons && !(g.cons[ws].submitted) ? `<span class="gch">✍ התחיל, לא הגיש</span>` : "") + (!hasCons && prevWeekCells(g, ws) ? `<span class="gch">⚠ לא הגיש, לפי ${dm(new Date(prevWeekCells(g, ws).key + "T00:00:00"))}</span>` : "") : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
+        <div class="gchs">${g.token ? chip(!!g.verified, "אומת") + chip(!!(g.cons && g.cons[ws] && g.cons[ws].submitted), "הוגש " + dm(W[0])) + (g.cons && g.cons[ws] && g.cons[ws].late ? `<span class="gch">✏️ עודכן אחרי הנעילה</span>` : "") + (hasCons && !(g.cons[ws].submitted) ? `<span class="gch">✍ מילא, לא לחץ "הגש" (נלקח בחשבון)</span>` : "") + ((S => S.src === "prev" ? `<span class="gch">⚠ לא מילא, לפי ${dm(new Date(S.key + "T00:00:00"))}</span>` : S.src === "tpl" ? `<span class="gch">⚠ מילא בתבנית, נלקח משם</span>` : S.src === "none" ? `<span class="gch">⚠ לא מילא כלום</span>` : "")(consSource(g, ws))) : '<span class="gch">עוד לא נרשם לאפליקציה</span>'}</div>
         ${(() => { const R = (ADOC.personal || {})[n]; if (!R) return ""; const t = [R.noEveAfterNight ? "אחרי לילה לא ערב" : "", R.maxN != null ? `עד ${R.maxN} לילות` : "", R.note || ""].filter(Boolean); return t.length ? `<p class="gnote">🌙 ${t.map(esc).join(" · ")}</p>` : ""; })()}
         ${g.prof && g.prof.note ? `<p class="gnote">💬 ${esc(g.prof.note)}</p>` : ""}
         ${pend.length ? `<div class="gwarn"><span>חסימה קבועה רביעית ומעלה: <b>${lbl(pend)}</b></span><button class="mebtn" data-appr="${esc(n)}">אשר</button></div>` : ""}
@@ -2179,8 +2189,7 @@ function reviewGuardHTML(){
   const mine = ((GDOC.review || {})[RV.ws]) || {}, done = mine.v === RV.v, cant = new Set(done ? (mine.cant || []) : (rvDraftCant || []));
   if (done) return `<div class="card rvg"><b>✓ תודה, הציון שלך על טיוטת ${dm(new Date(RV.ws + "T00:00:00"))} נשלח (${FACES[mine.score - 1]})</b><p class="hint" style="margin:4px 0 0">אפשר לשנות עד שהסידור מתפרסם. <button type="button" class="linkbtn" id="rvedit">לשנות</button></p></div>`;
   const ismine = i => i >= 0 && same(RV.names[i], me), key = RV.ws, ws = new Date(key + "T00:00:00");
-  const subm = !!(GDOC.cons && GDOC.cons[key] && Object.keys(GDOC.cons[key].cells || {}).length), pvw = subm ? null : prevWeekCells(GDOC, key);
-  const cons = subm ? GDOC.cons[key].cells : ((pvw || {}).cells || {});
+  const SRC = consSource(GDOC, key), subm = SRC.src === "week", cons = SRC.cells;
   const C = expandDays(cons), my = new Set(), why = ((RV.why || {})[(RV.names || []).find(n => same(n, me)) || ""]) || {};
   RV.out.forEach((i, idx) => { if (ismine(i)) my.add(Math.floor(idx / 4) + "-" + (idx % 4)); });
   let g = `<div class="grid7 g2 rvgrid"><span></span>${SH.map(x => `<span class="h">${x}</span>`).join("")}`;
@@ -2214,7 +2223,7 @@ function reviewGuardHTML(){
   const due = new Date(RV.due);
   return `<div class="card rvg"><h3>📝 טיוטת הסידור לשבוע ${dm(new Date(RV.ws + "T00:00:00"))} מחכה לך</h3>
     <p class="hint" style="margin:0 0 6px">עד ${DAYN[due.getDay()]} ${hhmm(due)}. כמו במסך האילוצים: ↑ מעדיף, ↓ מעדיף שלא, ⛔ חסום. 🛡 = שובצת.</p>
-    ${subm ? "" : `<div class="alert sw" style="margin:0 0 8px">לא הגשת אילוצים לשבוע הזה, אז שובצת ${pvw ? "לפי האילוצים שהגשת לשבוע " + dm(new Date(pvw.key + "T00:00:00")) : "בלי אילוצים"}. מה שמופיע כאן הוא לפיהם.</div>`}${t}
+    ${SRC.src === "prev" ? `<div class="alert sw" style="margin:0 0 8px">לא מילאת אילוצים לשבוע הזה, אז שובצת לפי מה שמילאת לשבוע ${dm(new Date(SRC.key + "T00:00:00"))}.</div>` : SRC.src === "tpl" ? `<div class="alert sw" style="margin:0 0 8px">שובצת לפי האילוצים שמילאת בתבנית.</div>` : SRC.src === "none" ? `<div class="alert sw" style="margin:0 0 8px">לא מילאת אילוצים, אז שובצת בלי אילוצים.</div>` : ""}${t}
     <p style="margin:10px 0 4px;font-weight:700">כמה הסידור הזה עובד בשבילך?</p>
     <div class="faces">${FACES.map((f, i) => `<button type="button" data-rvs="${i + 1}" aria-pressed="${rvScore === i + 1}">${f}<small>${i + 1}</small></button>`).join("")}</div>
     <textarea id="rvnote" placeholder="הערה (לא חובה, רק ניצן רואה)" style="margin-top:8px">${esc(rvNote)}</textarea>
@@ -2459,7 +2468,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "20a659d88bd4";
+  const BUILD = "efc928700697";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
