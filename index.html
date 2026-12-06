@@ -2110,15 +2110,29 @@ const FACES = ["😞", "🙁", "😐", "🙂", "😀"];
 function rvAnswers(R){
   return (R.names || []).map(n => { const g = GDOCS[n] || {}, a = ((g.review || {})[R.ws || ""]) || null; return {n, reg: !!g.token, a: a && a.v === R.v ? a : null, old: a && a.v !== R.v ? a : null}; });
 }
+// 7.12: for every "prefer not" / block a guard got, who else could have taken that shift and why not, in schedule facts
+// (named: the draft shows it anyway) and constraints (anonymous counts only: nobody's marks are exposed), plus fairness.
 function rvWhy(d){
-  const out = {};
-  (d.people || []).forEach((p, i) => { const mine = {};
-    d.out.forEach((pi, idx) => { if (pi !== i) return; const dd = Math.floor(idx / 4), s = idx % 4, k = dd + "-" + s, v = p.cells[k] || 0;
+  const out = {}, P = d.people || [], T = P.filter(q => q.kind === "core"), avg = k => T.length ? +(T.reduce((a, q) => a + ((q.led || {})[k] || 0) + (q[k] || 0), 0) / T.length).toFixed(1) : null;
+  const slotsOf = j => d.out.map((x, y) => x === j ? y : -1).filter(y => y >= 0);
+  const st = y => Math.floor(y / 4) * 24 + START[y % 4];
+  P.forEach((p, i) => { const mine = {};
+    slotsOf(i).forEach(idx => { const dd = Math.floor(idx / 4), s = idx % 4, k = dd + "-" + s, v = p.cells[k] || 0;
       if (v < 2) return;
-      const c = {b: 0, busy: 0, full: 0, not: 0, free: 0};
-      d.people.forEach((q, j) => { if (j === i) return; const w = q.cells[k] || 0;
-        if (w === 3) c.b++; else if (d.out.some((x, y) => x === j && Math.floor(y / 4) === dd)) c.busy++; else if (q.cnt >= q.cap) c.full++; else if (w === 2) c.not++; else c.free++; });
-      c.fair = SHAB.includes(k); mine[k] = c; });
+      const c = {b: 0, not: 0, off: [], busy: [], full: [], n2: [], rest: [], fair: [], free: []};
+      P.forEach((q, j) => { if (j === i) return; const w = q.cells[k] || 0, js = slotsOf(j);
+        if (q.kind === "floater" && [0, 1, 2, 3].every(x => (q.cells[dd + "-" + x] || 0) === 3)) { c.off.push(q.n); return; }   // a floater who is not with us that day
+        if (w === 3) { c.b++; return; }
+        const sd = js.find(y => Math.floor(y / 4) === dd); if (sd != null) { c.busy.push([q.n, sd % 4]); return; }
+        if (q.cnt >= q.cap) { c.full.push(q.n); return; }
+        if (s === 3 && q.nt >= 2 && !(q.prof && q.prof.nightPref === 1)) { c.n2.push(q.n); return; }
+        const gap = Math.min(...js.map(y => Math.max(st(idx) - (st(y) + 6), st(y) - (st(idx) + 6))), 99); if (gap < 8) { c.rest.push([q.n, Math.max(0, Math.round(gap))]); return; }
+        if (w === 2) { c.not++; return; }
+        const key = s === 3 ? "nt" : "sat", mineT = ((p.led || {})[key] || 0) + (p[key] || 0), theirT = ((q.led || {})[key] || 0) + (q[key] || 0);
+        if ((s === 3 || SHAB.includes(k)) && theirT > mineT) c.fair.push([q.n, theirT]); else c.free.push(q.n); });
+      c.my = {nt: ((p.led || {}).nt || 0) + (p.nt || 0), sat: ((p.led || {}).sat || 0) + (p.sat || 0)};
+      c.avg = {nt: avg("nt"), sat: avg("sat")}; c.shab = SHAB.includes(k); c.night = s === 3;
+      mine[k] = c; });
     if (Object.keys(mine).length) out[p.n] = mine; });
   return out;
 }
@@ -2176,8 +2190,24 @@ function reviewGuardHTML(){
   g += "</div>";
   const myL = [...my], got = myL.filter(k => C[k] === 1).length, prefT = Object.values(C).filter(v => v === 1).length;
   const hard = myL.filter(k => (C[k] || 0) >= 2), offAsk = [0, 1, 2, 3, 4, 5, 6].filter(dd => cons[dd + "-all"]), offGot = offAsk.filter(dd => ![0, 1, 2, 3].some(s => my.has(dd + "-" + s)));
-  const reason = k => { const c = why[k] || {}, parts = [c.b ? `${c.b} לא זמינים` : "", c.busy ? `${c.busy} כבר משובצים באותו יום` : "", c.full ? `${c.full} כבר עם 5 משמרות` : "", c.not ? `${c.not} גם סימנו ↓` : ""].filter(Boolean);
-    return (C[k] === 3 ? "חסימה רביעית ומעלה בלי אישור נחשבת ↓. " : "") + (parts.length ? "מהשאר בצוות: " + parts.join(", ") + "." : "") + (c.fair ? " בשבת מחליט תור ההוגנות ⚖." : "") + (!parts.length && !c.fair ? " כל חלופה אחרת הייתה שוברת מנוחה או הוגנות." : ""); };
+  const reason = k => { const c = why[k]; if (!c) return "חושב מחדש בגרסה הבאה של הטיוטה.";
+    if (typeof c.busy === "number") return [c.b ? `${c.b} לא זמינים` : "", c.busy ? `${c.busy} כבר משובצים באותו יום` : "", c.full ? `${c.full} כבר עם 5 משמרות` : ""].filter(Boolean).join(", ") + ".";   // a draft sent before 7.12
+    const L = [];
+    if (C[k] === 3) L.push("סימנת ⛔, אבל זו חסימה רביעית ומעלה שלא אושרה, אז היא נחשבה ↓.");
+    const who = [];
+    if (c.b) who.push(`${c.b} חסמו את המשמרת הזו`);
+    (c.off || []).forEach(n => who.push(`${shortName(n)} מתגבר אצלנו רק בימים אחרים`));
+    c.busy.forEach(([n, s2]) => who.push(`${shortName(n)} כבר ב${SH[s2]} באותו יום`));
+    c.full.forEach(n => who.push(`${shortName(n)} כבר עם 5 משמרות`));
+    c.n2.forEach(n => who.push(`${shortName(n)} כבר עם 2 לילות השבוע (המקסימום)`));
+    c.rest.forEach(([n, g]) => who.push(`${shortName(n)} היה נשאר עם ${g} שעות מנוחה בלבד`));
+    if (c.not) who.push(`${c.not} סימנו גם ↓`);
+    if (who.length) L.push("מי עוד יכל לקחת: " + who.join(" · ") + ".");
+    if (c.fair.length) L.push(`${c.fair.map(([n]) => shortName(n)).join(", ")} ${c.fair.length > 1 ? "פנויים" : "פנוי"}, אבל כבר עשו יותר ${c.night ? "לילות" : "שבתות"} ממך ב־6 השבועות האחרונים, אז לפי ההוגנות זה עבר אליך.`);
+    if (c.night) L.push(`הלילות שלך ב־6 שבועות (כולל השבוע): ${c.my.nt}. ממוצע הצוות: ${c.avg.nt}.${c.my.nt < c.avg.nt ? " אתה מתחת לממוצע, ולכן לילות מגיעים אליך קודם." : ""}`);
+    if (c.shab) L.push(`משמרות שבת שלך ב־6 שבועות: ${c.my.sat}. ממוצע הצוות: ${c.avg.sat}. בשבת מחליט תור ההוגנות ⚖.`);
+    if (c.free.length && !c.fair.length) L.push(`${c.free.map(n => shortName(n)).join(", ")} ${c.free.length > 1 ? "היו פנויים" : "היה פנוי"}, אבל השיבוץ הזה שבר הכי מעט בקשות בכל הצוות.`);
+    return L.join("<br>"); };
   const t = `<div class="rvsum"><span class="tg st1">↑ ${got}/${prefT}<small>"מעדיף" שקיבלת</small></span><span class="tg st2">↓ ${myL.filter(k => C[k] === 2).length}<small>"מעדיף שלא" ששובצת</small></span><span class="tg st3">⛔ ${myL.filter(k => C[k] === 3).length}<small>חסומות ששובצת</small></span>${offAsk.length ? `<span class="tg st0">🌴 ${offGot.length}/${offAsk.length}<small>ימי חופש שביקשת</small></span>` : ""}</div>
     ${g}${hard.length ? `<div class="rvwhy"><b>למה שובצת על ↓ או ⛔</b>${hard.map(k => `<p><span class="tg st${C[k]}">${STATES[C[k]]}</span> ${DAYN[+k.split("-")[0]]} ${SH[+k.split("-")[1]]}: ${reason(k)}</p>`).join("")}<p class="hint" style="margin:4px 0 0">לא מסתדר? לחץ על המשמרת למעלה (✋) וכתוב הערה.</p></div>` : `<p class="hint rvok">✓ לא שובצת על אף "מעדיף שלא" או חסימה.</p>`}`;
   const due = new Date(RV.due);
@@ -2427,7 +2457,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "d9bda932c47d";
+  const BUILD = "13a93c44789d";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
