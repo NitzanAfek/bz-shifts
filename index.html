@@ -1574,6 +1574,8 @@ function schedule(ws, post, people, opt){
       x.days.add(sl.d); x.cnt++; x.sl.push(sl); if (sl.s === 3) x.nt++; if (sl.d === 5) x.fri++; if ((sl.d === 5 && sl.s >= 2) || (sl.d === 6 && sl.s <= 2)) x.sat++; });
     people.forEach((p, pi) => { const x = st[pi];
       if (x.cnt > p.cap) { hard += 1000 * (x.cnt - p.cap); flags.push(`${p.n}: ${x.cnt} משמרות, מעל ${p.cap}`); }   // never traded for a filled slot
+      // 7.12 (Nitzan): a floater sent to the team for the full week gets his 5. The team's regulars give up the extra days instead.
+      if (p.kind === "floater" && p.full && x.cnt < p.cap) { cost += 60 * (p.cap - x.cnt); flags.push(`${p.n}: מתגבר מלא עם ${x.cnt} משמרות בלבד`); }
       const mN = (p.rules || {}).maxN != null ? p.rules.maxN : p.prof.maxN;   // a lead's rule wins over the guard's own setting
       if (mN != null && x.nt > mN) cost += ((p.rules || {}).maxN != null ? 50 : 3) * (x.nt - mN);   // nights over his own maximum = like "prefer not"
       // 3.12 (Yossi): fairness catches up on nights over several weeks, never 3 nights in one week. Only a guard who marked a night as "prefer" can get a 3rd.
@@ -1957,7 +1959,7 @@ function viewAdmin(){
         if (o && o.shifts && o.shifts.length < 4) { cells = Object.assign({}, cells); for (const d of (o.days.length ? o.days : [0,1,2,3,4,5,6])) for (let s = 0; s < 4; s++) if (!o.shifts.includes(s)) cells[d + "-" + s] = 3; }
         if (!o || !o.days.length) return cells;   // "שלישי בלבד": every other day is blocked
         const c = Object.assign({}, cells); for (let d = 0; d < 7; d++) if (!o.days.includes(d)) for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; return c; };
-      const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]),
+      const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]), full: kind === "floater" && ((WKF[n] || {}).days || []).length >= 5,
         shab: shabHist(n, ws), cells: (c => { lentDays(iso(ws), n).forEach(d => { for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; }); return c; })(withOffLocks(iso(ws), n, kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)))), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
       const ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
       const LKS = ((ADOC.locks || {})[iso(ws)]) || {}, locks = {};
@@ -2471,7 +2473,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "d8c1632f8cf3";
+  const BUILD = "90fcb13232ee";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
