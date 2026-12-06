@@ -92,7 +92,7 @@ td.sw small{color:var(--swap)}td.nt small{color:var(--note)}
 .cal{font-size:13px;color:var(--acc);text-decoration:none;white-space:nowrap;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats div{background:var(--soft);border-radius:10px;padding:10px 4px}
-.ld{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}.ld th{font-size:11px;color:var(--muted);font-weight:700}.ld td{height:34px;font-weight:700;font-size:12px;cursor:default;text-align:center;padding:0 1px;overflow:hidden;white-space:nowrap}
+.ld{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}.ld th{font-size:11px;color:var(--muted);font-weight:700;width:auto;padding:2px 0;text-align:center}.ld tr>th:first-child{width:38px;font-size:10px;padding:0}.ld td{height:34px;min-height:0;font-weight:700;font-size:11px;border-radius:6px;text-overflow:ellipsis;vertical-align:middle;cursor:default;text-align:center;padding:0 1px;overflow:hidden;white-space:nowrap}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.kp .tg{display:grid;place-items:center;padding:6px 2px;font-size:17px;cursor:default}
 .rvgrid .h{font-size:12px;font-weight:700;color:var(--muted);text-align:center}.rvgrid .tg{min-height:40px;display:grid;place-items:center;cursor:default;font-size:13px}
 .rvgrid .tg.rvon{border-width:2.5px;border-color:var(--ink);color:var(--ink);cursor:pointer}.rvgrid .tg.rvon.st1{border-color:var(--good);color:var(--good)}.rvgrid .tg.rvon.st2{border-color:var(--swap);color:var(--swap)}.rvgrid .tg.rvon.st3{border-color:var(--bad);color:var(--bad)}
@@ -2509,7 +2509,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "157b5904540b";
+  const BUILD = "39a9a566659f";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
