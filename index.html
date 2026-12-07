@@ -1962,8 +1962,12 @@ function viewAdmin(){
   const run = document.getElementById("arun");
   const altB = document.getElementById("aalt"); if (altB) altB.onclick = () => { altB.textContent = "מחשב 3 חלופות…"; setTimeout(() => buildDraft(true), 30); };
   if (run) { run.onclick = () => { run.textContent = "מחשב…"; setTimeout(() => buildDraft(false), 30); };
-    if (draft) drawDraft(); }
-  function buildDraft(alts){
+    if (draft) drawDraft();
+    else {   // 7.12 (Nitzan): reopening the tab must bring back the week's draft (sent for review or fully locked), not an empty screen
+      const RVw = (ADOC.review || {})[iso(W[0])], nL = Object.keys(((ADOC.locks || {})[iso(W[0])]) || {}).length;
+      if (RVw && RVw.status !== "closed" && RVw.out || nL >= 28) setTimeout(() => buildDraft(false, RVw && RVw.status !== "closed" && RVw.out ? RVw : null), 0);
+    } }
+  function buildDraft(alts, fromRv){
       const ws = W[0], post = aPost || teamPostFor(ws);
       const prevSlots = +addDays(ws, -7) === +WEEKS.cur.base ? WEEKS.cur.slots : (WEEKS.next && +addDays(ws, -7) === +WEEKS.next.base ? WEEKS.next.slots : []);
       const lastEnd = n => { const m = prevSlots.filter(y => same(canonN(y.who), n)).map(y => (y.end - ws) / 36e5); return m.length ? Math.max(...m) : -99; };
@@ -1974,8 +1978,12 @@ function viewAdmin(){
         const c = Object.assign({}, cells); for (let d = 0; d < 7; d++) if (!o.days.includes(d)) for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; return c; };
       const mk = (n, kind) => { const g = GDOCS[n] || {}; return {n, kind, cap: kind === "core" ? 5 : fCap(WKF[n]), full: kind === "floater" && ((WKF[n] || {}).days || []).length >= 5,
         shab: shabHist(n, ws), cells: (c => { lentDays(iso(ws), n).forEach(d => { for (let s = 0; s < 4; s++) c[d + "-" + s] = 3; }); return c; })(withOffLocks(iso(ws), n, kind === "core" ? effCells(g, ws) : onlyDays(n, effCells(g, ws)))), prof: Object.assign({maxN: null, nightPref: 0}, g.prof || {}, {target: 5}), rules: (ADOC.personal || {})[n] || {}, led: ledgerOf(n), lastEnd: lastEnd(n)}; };
-      const ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
-      const LKS = ((ADOC.locks || {})[iso(ws)]) || {}, locks = {};
+      let ppl = [...core.map(n => mk(n, "core")), ...Object.keys(WKF).filter(n => WKF[n].n > 0 && !core.includes(n)).map(n => mk(n, "floater"))];
+      let LKS = ((ADOC.locks || {})[iso(ws)]) || {}, locks = {};
+      if (fromRv) {   // restore exactly what was sent to the team: same people order, every cell locked to the sent version
+        fromRv.names.forEach(n => { if (!ppl.some(p => same(p.n, n))) { const dp = DIR.people.find(p => same(p.n, n)); ppl.push(mk(dp ? dp.n : n, "floater")); } });
+        const ord = n => { const i = fromRv.names.findIndex(x => same(x, n)); return i < 0 ? 999 : i; }; ppl.sort((a, b) => ord(a.n) - ord(b.n));
+        LKS = {}; fromRv.out.forEach((pi, i) => { LKS[Math.floor(i / 4) + "-" + i % 4] = pi < 0 ? "—" : fromRv.names[pi]; }); }
       for (const [k, n] of Object.entries(LKS)) { const [dd, s_] = k.split("-").map(Number), idx = n === "—" ? -1 : ppl.findIndex(p => same(p.n, n)); if (n === "—" || idx >= 0) locks[dd * 4 + s_] = idx; }
       const pool = DIR.people.filter(p => p.type === "floater" && !p.left && !(WKF[p.n] || {}).n).map(p => ({n: p.n, cells: effCells(GDOCS[p.n] || {}, ws)}));
       if (!alts) { draft = schedule(ws, post, ppl, {locks}); draft.pool = pool; drawDraft(); if (run) run.textContent = "בנה שוב (גרסה אחרת)"; return; }
@@ -2509,7 +2517,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "39a9a566659f";
+  const BUILD = "15a55afd8e08";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
