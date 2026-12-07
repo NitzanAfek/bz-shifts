@@ -2201,12 +2201,12 @@ function reviewLead(d, el){
       <button type="button" class="btn pri" id="rvsend" style="width:100%">שלח לצוות לבדיקה (24 שעות)</button>
       <button type="button" class="btn sec" id="rvtest" style="width:100%;margin-top:6px">🧪 ניסיון: שלח רק אליי</button>`;
   } else {
-    const R = Object.assign({ws: d.ws}, R0), A = rvAnswers(R), got = A.filter(x => x.a), avg = got.length ? (got.reduce((s, x) => s + x.a.score, 0) / got.length).toFixed(1) : "·";
+    const R = Object.assign({ws: d.ws}, R0), A = rvAnswers(R), got = A.filter(x => x.a), scd = got.filter(x => x.a.score), avg = scd.length ? (scd.reduce((s, x) => s + x.a.score, 0) / scd.length).toFixed(1) : "·";
     const cant = got.flatMap(x => (x.a.cant || []).map(k => [k, x.n]));
     const due = new Date(R.due), pub = R.status === "published";
     box.innerHTML = `${R.test ? `<div class="alert sw" style="margin:0 0 8px">🧪 ניסיון: נשלח רק אליך. בלשונית "עכשיו" תראה את מה שהשומרים יראו. <button type="button" class="btn sec sm" id="rvend">סיים ניסיון</button></div>` : ""}<div class="row"><h3>📝 ${pub ? "פורסם לצוות" : "בבדיקה אצל הצוות"} · גרסה ${R.v}</h3><span class="pill ${pub ? "ok" : "sw"}">${pub ? "פורסם" : "עד " + DAYN[due.getDay()] + " " + hhmm(due)}</span></div>
       <div class="stats s4" style="grid-template-columns:repeat(3,1fr)"><div><b>${avg}</b><span>ציון ממוצע</span></div><div><b>${got.length}/${A.length}</b><span>ענו</span></div><div><b>${cant.length}</b><span>✋ בקשות</span></div></div>
-      <ul class="list" style="margin-top:6px">${A.map(x => `<li><div class="s"><b>${esc(shortName(x.n))} ${x.a ? FACES[x.a.score - 1] : ""}</b><span>${x.a ? [...(x.a.cant || []).map(k => "✋ " + DAYN[+k.split("-")[0]] + " " + SH[+k.split("-")[1]]), x.a.note ? `"${esc(x.a.note)}"` : ""].filter(Boolean).join(" · ") || "בלי הערות" : x.reg ? (x.old ? "ענה על גרסה קודמת" : "עוד לא ענה") : "לא באפליקציה"}</span></div></li>`).join("")}</ul>
+      <ul class="list" style="margin-top:6px">${A.map(x => `<li><div class="s"><b>${esc(shortName(x.n))} ${x.a ? (x.a.score ? FACES[x.a.score - 1] : "") + (x.a.src === "wa" ? " 💬 מוואטסאפ" : "") : ""}</b><span>${x.a ? [...(x.a.cant || []).map(k => "✋ " + DAYN[+k.split("-")[0]] + " " + SH[+k.split("-")[1]]), x.a.note ? `"${esc(x.a.note)}"` : ""].filter(Boolean).join(" · ") || "בלי הערות" : x.reg ? (x.old ? "ענה על גרסה קודמת" : "עוד לא ענה") : "לא באפליקציה"}</span></div></li>`).join("")}</ul>
       ${pub ? "" : `<div class="actions">${same ? "" : `<button type="button" class="btn sec" id="rvsend">שלח גרסה ${R.v + 1} לבדיקה</button>`}<button type="button" class="btn sec" id="rvref">רענן תשובות</button><button type="button" class="btn pri" id="rvpub">פרסם לכולם${A.length - got.length ? ` (${A.length - got.length} לא ענו)` : ""}</button></div>`}`;
     const C = Object.fromEntries(cant.map(([k, n]) => [k, n]));
     el.querySelectorAll("[data-cell]").forEach(td => { if (C[td.dataset.cell]) { td.classList.add("rvflag"); td.title = "✋ " + C[td.dataset.cell]; } });
@@ -2276,7 +2276,7 @@ function reviewGuardHTML(){
     <p style="margin:10px 0 4px;font-weight:700">כמה הסידור הזה עובד בשבילך?</p>
     <div class="faces">${FACES.map((f, i) => `<button type="button" data-rvs="${i + 1}" aria-pressed="${rvScore === i + 1}">${f}<small>${i + 1}</small></button>`).join("")}</div>
     <textarea id="rvnote" placeholder="הערה (לא חובה, רק ניצן רואה)" style="margin-top:8px">${esc(rvNote)}</textarea>
-    <button type="button" class="btn pri" id="rvgo" style="width:100%;margin-top:8px"${rvScore ? "" : " disabled"}>שלח</button></div>`;
+    ${rvScore ? "" : `<p class="hint" id="rvneed" style="margin:6px 0 0">כדי לשלוח, בחר קודם ציון 1 עד 5 למעלה.</p>`}<button type="button" class="btn pri" id="rvgo" style="width:100%;margin-top:8px">שלח</button></div>`;
 }
 let rvScore = 0, rvNote = "", rvDraftCant = [];
 function injectReview(){
@@ -2285,7 +2285,9 @@ function injectReview(){
   box.querySelectorAll("[data-rvc]").forEach(td => td.onclick = () => { const k = td.dataset.rvc; rvDraftCant = rvDraftCant.includes(k) ? rvDraftCant.filter(x => x !== k) : [...rvDraftCant, k]; render(); });
   box.querySelectorAll("[data-rvs]").forEach(b => b.onclick = () => { rvScore = +b.dataset.rvs; const n = document.getElementById("rvnote"); if (n) rvNote = n.value; render(); });
   const n = box.querySelector("#rvnote"); if (n) n.oninput = () => { rvNote = n.value; };
-  const go = box.querySelector("#rvgo"); if (go) go.onclick = async () => { GDOC.review = GDOC.review || {};
+  const go = box.querySelector("#rvgo"); if (go) go.onclick = async () => {
+    if (!rvScore) { const fc = box.querySelector(".faces"), nd = box.querySelector("#rvneed"); if (nd) { nd.style.color = "var(--bad)"; nd.style.fontWeight = "700"; } if (fc) { fc.scrollIntoView({block: "center", behavior: "smooth"}); fc.style.outline = "2px solid var(--bad)"; fc.style.borderRadius = "10px"; } toast("בחר ציון 1 עד 5 ואז שלח"); return; }   // 7.12: אושר wrote a note and could not find why "שלח" did nothing
+    GDOC.review = GDOC.review || {};
     GDOC.review[RV.ws] = {v: RV.v, score: rvScore, note: rvNote.trim(), cant: rvDraftCant.slice(), at: new Date().toISOString()};
     try { const {token, ...doc} = GDOC; await fsSet("guards/" + TOKEN, doc); toast("נשלח, תודה 🙏"); } catch(e) { toast("לא נשלח, נסה שוב"); } render(); };
   const ed = box.querySelector("#rvedit"); if (ed) ed.onclick = () => { const m = GDOC.review[RV.ws]; rvScore = m.score; rvNote = m.note || ""; rvDraftCant = (m.cant || []).slice(); m.v = 0; render(); };
@@ -2517,7 +2519,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "15a55afd8e08";
+  const BUILD = "1d6e0c27a040";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
