@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2f5fd0"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="בונקר"><style>body{margin:0}</style></head><body>
 <div id="app" hidden><title>בונקר צנובר</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=Assistant:wght@400;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=Assistant:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--ink:#1d2433;--muted:#667085;--faint:#98a2b3;--line:#e6e9ef;--soft:#f8f9fb;
 --acc:#2f5fd0;--accbg:#e8eefc;--note:#7a4fd6;--notebg:#f3eefe;--swap:#b86e00;--swapbg:#fff3df;--live:#0f7a6b;--livebg:#dff5f0;--bad:#c4321c;--badbg:#fdecea;--good:#1f8a4c;--goodbg:#e7f5ec;
@@ -38,6 +38,9 @@ html.ui-quiet .nextq em{font-style:normal;font-size:13px;font-weight:700;color:v
 #static{display:flex;flex-direction:column;gap:12px}
 body{background:var(--bg);color:var(--ink);font-family:Assistant,Arial,sans-serif;font-size:16px;line-height:1.5;direction:rtl}
 .wrap{max-width:760px;margin:0 auto;padding-block:16px 110px;padding-inline:16px;display:flex;flex-direction:column;gap:14px}
+/* 8.12: space between stacked blocks on every screen; a heading gets more room above it */
+.view>*+*{margin-top:12px}.view>*+h2{margin-top:20px}
+#mebtn{position:relative}#mebtn::after{content:"";position:absolute;inset:-5px -4px}
 h1{font-family:Rubik,Arial,sans-serif;font-weight:600;font-size:22px;margin:0}
 h2{font-family:Rubik,Arial,sans-serif;font-weight:600;font-size:18px;margin:0}
 h3{font-size:15px;margin:0;color:var(--muted);font-weight:600}
@@ -53,19 +56,19 @@ h3{font-size:15px;margin:0;color:var(--muted);font-weight:600}
 .now .card{gap:2px;padding:12px 14px}
 .now .post{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);font-weight:600}
 .now .who{font-size:20px;font-weight:700}
-.now .till{font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums}
+.now .till{font-size:14px;color:var(--faint);font-variant-numeric:tabular-nums}
 .big{font-family:Rubik,Arial,sans-serif;font-size:28px;font-weight:600;line-height:1.2}
-.alert{border-radius:12px;padding:10px 14px;font-size:14px}
+.alert{border-radius:12px;padding:10px 14px;font-size:15px}
 .alert.sw{background:var(--swapbg);color:var(--ink);border:1px solid var(--swap)}
 .alert.bad{background:var(--badbg);border:1px solid var(--bad)}
 .alert ul{margin:4px 0 0;padding-inline-start:18px}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .tsel{display:flex;flex-wrap:wrap;gap:6px}.tsel .chip{font-size:13px}
-table.twk{table-layout:fixed;width:100%}table.twk th,table.twk td{font-size:12px;padding:6px 1px;text-align:center;line-height:1.25}
-table.twk thead th:first-child,table.twk tbody th{width:52px}table.twk th small{display:block;font-weight:400;font-size:10px;color:var(--muted)}
+table.twk{table-layout:fixed;width:100%}table.twk th,table.twk td{font-size:13px;padding:6px 1px;text-align:center;line-height:1.25}
+table.twk thead th:first-child,table.twk tbody th{width:52px}table.twk th small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 table.twk th.tday{color:var(--acc)}table.twk .n.me{font-weight:800}
 .days button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 0;min-height:48px;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.2}
-.days button span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.days button span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .days button[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:var(--card)}
 .days button[aria-selected="true"] span{color:var(--card)}
 .days button.today{border-color:var(--acc)}
@@ -75,19 +78,19 @@ thead th{font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}
 thead .dot{display:block;margin:0 auto 4px}
 tbody tr+tr th,tbody tr+tr td{border-top:1px solid var(--line)}
 tbody th{width:64px;text-align:start;padding-inline-start:12px;font-weight:600}
-tbody th small{display:block;font-weight:400;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+tbody th small{display:block;font-weight:400;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
 tr.off th,tr.off td{background:var(--soft);color:var(--muted);font-size:13px}
 td.sw{background:var(--swapbg)}td.nt{background:var(--notebg)}td.lv{background:var(--livebg)}td.lv small{color:var(--live)}
-.ok-ck{color:var(--live);font-size:12px;font-weight:600}
+.ok-ck{color:var(--live);font-size:13px;font-weight:600}
 .alert.lv{background:var(--livebg);border:1px solid var(--live)}
-td small{display:block;font-size:11px;line-height:1.3;margin-top:2px}
+td small{display:block;font-size:12px;line-height:1.3;margin-top:2px}
 td.sw small{color:var(--swap)}td.nt small{color:var(--note)}
 .n.me{background:var(--acc);color:var(--card);border-radius:6px;padding:1px 5px;font-weight:700}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;align-items:center;gap:12px;padding:12px 16px}
 .list li+li{border-top:1px solid var(--line)}
-.list .d{width:56px;flex:none;font-weight:600}.list .d span{display:block;font-weight:400;font-size:12px;color:var(--muted)}
-.list .s{flex:1;min-width:0;font-weight:600}.list .s span{display:block;font-weight:400;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.list .d{width:56px;flex:none;font-weight:600}.list .d span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.list .s{flex:1;min-width:0;font-weight:600}.list .s span{display:block;font-weight:400;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .list .warn{color:var(--bad);font-size:12px;font-weight:600}
 .cal{font-size:13px;color:var(--acc);text-decoration:none;white-space:nowrap;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
@@ -118,11 +121,11 @@ td.rvflag{outline:3px solid var(--bad)!important;outline-offset:-3px}
 .mbars{display:flex;align-items:flex-end;gap:3px;height:34px}.mbars i{flex:1;border-radius:2px 2px 0 0;min-width:4px}.mbars i.mb-x{height:3px;background:var(--line)}
 .mval{font-size:20px;font-weight:800;text-align:left;font-variant-numeric:tabular-nums}
 .msec{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 2px;letter-spacing:.02em}
-.mgap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mgap div{background:var(--soft);border-radius:10px;padding:10px;text-align:center}.mgap b{display:block;font-size:22px}.mgap span{font-size:13px;color:var(--muted)}
+.mgap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mgap div{background:var(--soft);border-radius:10px;padding:10px;text-align:center}.mgap b{display:block;font-size:22px}.mgap span{font-size:14px;color:var(--muted)}
 .hbars{display:flex;gap:4px;align-items:flex-end;height:80px;margin:12px 0 6px}.hbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.hbars i{display:block;width:100%;border-radius:4px 4px 0 0;min-height:3px}.hbars small{font-size:10px;color:var(--muted)}
 .sugg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--accbg);font-size:14px}.sugg small{color:var(--muted);flex-basis:100%;line-height:1.35}
 .stats b{display:block;font-family:Rubik,Arial,sans-serif;font-size:24px}
-.stats span{font-size:12px;color:var(--muted)}
+.stats span{font-size:13px;color:var(--muted)}
 .seg{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{flex:1;font:inherit;font-weight:600;border:0;background:none;color:var(--muted);padding:9px 6px;border-radius:8px;cursor:pointer}
 .seg button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
@@ -131,15 +134,15 @@ select,textarea,input[type=text],input[type=number]{font:inherit;font-size:16px;
 textarea{min-height:90px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
-.chip small{color:var(--muted);font-size:12px}
+.chip small{color:var(--muted);font-size:13px}
 .chip[aria-pressed="true"]{background:var(--acc);color:var(--card);border-color:var(--acc)}
 .chip[aria-pressed="true"] small{color:var(--card)}
 .opt{display:flex;align-items:center;gap:10px;padding:10px 12px;font:inherit;color:var(--ink);text-align:start;width:100%;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card)}
 .opt[aria-pressed="true"]{border-color:var(--acc);background:var(--accbg)}
-.opt .s{flex:1}.opt .s span{display:block;font-size:13px;color:var(--muted)}
+.opt .s{flex:1}.opt .s span{display:block;font-size:14px;color:var(--muted)}
 .grid7{display:grid;grid-template-columns:52px repeat(4,1fr) 56px;gap:4px;align-items:center;font-size:13px}
 .grid7 .h{text-align:center;color:var(--muted);font-weight:600}
-.grid7 .dn{font-weight:600;line-height:1.1}.grid7 .dn span{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+.grid7 .dn{font-weight:600;line-height:1.1}.grid7 .dn span{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 .tg{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;min-height:40px;cursor:pointer}
 .tg[aria-pressed="true"]{background:var(--badbg);border-color:var(--bad);color:var(--bad);font-weight:700}
 .preview{white-space:pre-wrap;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:14px;max-height:260px;overflow:auto}
@@ -149,13 +152,19 @@ textarea{min-height:90px;resize:vertical}
 .btn.sec{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 .btn.pri{background:var(--acc);color:var(--card)}
 .btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
-.hint{font-size:13px;color:var(--muted)}
+.hint{font-size:14px;color:var(--muted)}
 .empty{color:var(--muted);text-align:center;padding:18px}
 .tw{overflow-x:auto}
 .tabs{position:fixed;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 .tabs button{font:inherit;font-size:12px;font-weight:600;border:0;background:none;color:var(--muted);padding:8px 2px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-selected="true"]{color:var(--acc)}
+.tabs button{position:relative}.tabs .bdg{position:absolute;top:5px;inset-inline-start:calc(50% + 6px);min-width:10px;height:10px;border-radius:6px;background:var(--bad);box-shadow:0 0 0 2px var(--card)}
+.subbar{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:4;margin:4px -16px -14px;padding:10px 16px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:0 -6px 14px rgba(0,0,0,.06)}
+.subbar .btn{width:100%;font-size:17px;padding:14px}.subbar p{margin:4px 0 0;text-align:center}
+.rvban{display:flex;align-items:center;gap:10px;background:var(--swapbg);border:1.5px solid var(--swap);border-radius:14px;padding:12px 14px;margin:0 0 10px;cursor:pointer;font:inherit;width:100%;text-align:start;color:var(--ink)}
+.rvban b{display:block;font-size:16px}.rvban span{font-size:13px;color:var(--muted)}.rvban i{font-style:normal;font-size:26px}.rvban em{margin-inline-start:auto;font-style:normal;font-weight:700;color:var(--acc);white-space:nowrap}
+.sech{display:flex;align-items:baseline;gap:8px;margin:18px 4px 6px}.sech h2{margin:0;font-size:19px}.sech span{color:var(--muted);font-size:13px}
 button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .sheet{position:fixed;inset:0;background:rgba(10,14,22,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
 .sheet .card{width:100%;max-width:520px;border-radius:18px 18px 0 0;max-height:80vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
@@ -199,8 +208,8 @@ table.twk td.tap{cursor:pointer}table.twk td.lk{box-shadow:inset 0 0 0 2px var(-
 .crow{font:inherit;text-align:start;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 10px;cursor:pointer;display:grid;gap:1px}
 .crow span{font-size:12px;color:var(--muted)}.crow.on{border-color:var(--acc);background:var(--accbg)}.crow.bad{opacity:.55}
 table.twk td.lv{background:var(--goodbg)}table.twk td.sw{background:var(--swapbg)}table.twk td.bad{background:var(--badbg);color:var(--bad)}
-table.twk td.fair{background:var(--soft);outline:2px dashed var(--acc);outline-offset:-3px}table.twk td small{display:block;font-size:10px;color:var(--acc)}
-table.twk tr.off td{font-size:11px;color:var(--muted)}table.twk .okd{color:var(--good);font-weight:700}table.twk .nod{color:var(--bad);font-weight:700}
+table.twk td.fair{background:var(--soft);outline:2px dashed var(--acc);outline-offset:-3px}table.twk td small{display:block;font-size:11px;color:var(--acc)}
+table.twk tr.off td{font-size:12px;color:var(--muted)}table.twk .okd{color:var(--good);font-weight:700}table.twk .nod{color:var(--bad);font-weight:700}
 .lgd{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:3px;vertical-align:middle}.lgd.lv{background:var(--goodbg);border:1px solid var(--good)}.lgd.sw{background:var(--swapbg);border:1px solid var(--swap)}.lgd.bad{background:var(--badbg);border:1px solid var(--bad)}
 .plhd{display:flex;align-items:center;justify-content:space-between;gap:8px}.plhd h3{margin:0}.plhd select{width:auto;padding:6px 10px}
 .fpick{display:flex;flex-wrap:wrap;gap:6px}
@@ -208,7 +217,7 @@ table.twk tr.off td{font-size:11px;color:var(--muted)}table.twk .okd{color:var(-
 .fpick button.has{border-color:var(--good);color:var(--good);font-weight:700}
 .fpick button[aria-pressed="true"],.teamsel button[aria-pressed="true"]{background:var(--good);color:var(--card);border-color:var(--good);font-weight:700}
 .fopen{display:grid;gap:8px;background:var(--goodbg);border:1px solid var(--good);border-radius:12px;padding:10px}
-.teamsel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.teamsel button{padding:8px 4px;font-size:13px;line-height:1.2}.teamsel button small{display:block;font-size:11px;opacity:.8}
+.teamsel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.teamsel button{padding:8px 4px;font-size:13px;line-height:1.2}.teamsel button small{display:block;font-size:12px;opacity:.8}
 .wkbar{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex-wrap:wrap}.wkbar span{margin-inline-end:auto}
 .wkbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 10px;cursor:pointer}
 .wkbar button[aria-pressed="true"]{background:var(--acc);color:var(--card);border-color:var(--acc)}
@@ -413,7 +422,7 @@ document.getElementById("mebtn").onclick = () => { tab = "settings"; render(); w
 const fresh = t => { const ts = (DATA.alertTs || {})[t]; return !!ts && Date.now()/1000 - ts < 86400; };
 function viewNow(){
   const now = new Date();
-  let h = "";
+  let h = "", mine = "";   // 8.12: "my next shift" is built first and shown at the top
   const aboutMe = t => !!me && t.split(/[\s,←:()·]+/).some(w => w.length > 1 && same(w, me));
   const recent = DATA.applied.filter(fresh).filter(aboutMe), liveNew = (DATA.liveChanges || []).filter(fresh).filter(aboutMe), flagsNew = [];
   if (recent.length) h += `<div class="alert sw"><b>${recent.length === 1 ? "החלפה שנוגעת אליך" : recent.length + " החלפות שנוגעות אליך"}</b>, כבר בטבלה (בכתום).<ul>${recent.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>`;
@@ -439,15 +448,15 @@ function viewNow(){
     if (next) {
       const hrs = Math.max(0, (next.start - now) / 36e5);
       const when = next.start <= now ? "עכשיו במשמרת" : hrs < 24 ? `בעוד ${Math.floor(hrs)} ש׳ ${Math.round((hrs%1)*60)} ד׳` : (d => d === 1 ? "בעוד יום" : d === 2 ? "בעוד יומיים" : `בעוד ${d} ימים`)(Math.round(hrs/24));
-      h += `<div class="card"><h3>המשמרת הבאה שלך</h3><div class="big">${DAYN[next.day]} ${dm(addDays(next.base || W0, next.day))} · ${SH[next.s]}</div>
+      mine = `<div class="card nxt"><h3>המשמרת הבאה שלך</h3><div class="big">${DAYN[next.day]} ${dm(addDays(next.base || W0, next.day))} · ${SH[next.s]}</div>
         <div class="hint"><i class="dot" style="background:var(${next.color})"></i> עמדה ${esc(next.post)} · ${hhmm(next.start)}-${hhmm(next.end)} · <b>${when}</b></div></div>`;
-    } else h += `<div class="card"><h3>המשמרת הבאה שלך</h3><p class="hint">${WEEKS.next ? "אין לך משמרות השבוע ובשבוע הבא." : "אין לך עוד משמרות השבוע. הסידור לשבוע הבא עוד לא פורסם."}</p></div>`;
-  } else h += `<button type="button" class="btn pri" id="setme">בחר את השם שלך כדי לראות את המשמרות שלך</button>`;
-  view.innerHTML = h;
+    } else mine = `<div class="card"><h3>המשמרת הבאה שלך</h3><p class="hint">${WEEKS.next ? "אין לך משמרות השבוע ובשבוע הבא." : "אין לך עוד משמרות השבוע. הסידור לשבוע הבא עוד לא פורסם."}</p></div>`;
+  } else mine = `<button type="button" class="btn pri" id="setme">בחר את השם שלך כדי לראות את המשמרות שלך</button>`;
+  view.innerHTML = mine + h;
   const sm = document.getElementById("setme"); if (sm) sm.onclick = pickMe;
 }
 
-let wk = "cur";   // "cur" | "next"
+let wkAuto = false, wk = "cur";   // 8.12: opens on "שבוע הבא" while a draft waits for the guard (set in render)   // "cur" | "next"
 // Team filter (Nitzan, 23.11): "all posts, one day" or one team's post for the whole week, like the team's own roster image.
 // A team's post this week = the post where most of its core guards are written.
 let rteam = store.get("rteam", null);
@@ -485,20 +494,20 @@ function teamWeekHTML(p, B, today){
 function viewWeek(){
   const today = new Date(), N = DATA.next, NW = addDays(W0, 7);
   let h = `<div class="seg" role="tablist"><button type="button" role="tab" data-w="cur" aria-selected="${wk!=="next"}">השבוע · ${dm(W0)}</button><button type="button" role="tab" data-w="next" aria-selected="${wk==="next"}">שבוע הבא · ${dm(NW)}</button></div>`;
-  if (wk === "next" && !N && RV && RV.status === "published" && RV.ws === iso(NW) && RV.out) {
+  if (wk === "next" && !N && RV && (RV.status === "published" || RV.status === "open") && RV.ws === iso(NW) && RV.out) {
     // 8.12 (Nitzan): "the team got 'published' but I did not see it anywhere". Until the official roster of all posts
     // arrives in "דיון חופשי", the week shows the schedule our team approved in the app.
     const rows = [0, 1, 2, 3].map(s => [SH[s], "", [0, 1, 2, 3, 4, 5, 6].map(d => { const pi = RV.out[d * 4 + s]; return pi >= 0 ? RV.names[pi] : ""; })]);
     rows.push(["חופש", "", [0, 1, 2, 3, 4, 5, 6].map(d => { const on = new Set([0, 1, 2, 3].map(s => RV.out[d * 4 + s])); return RV.names.filter((n, i) => !on.has(i)).join(", "); })]);
     const pc = (posts.find(p => p.name === RV.post) || {}).color || "--p1";
-    view.innerHTML = h + `<div class="alert sw" style="margin:0 0 8px">✓ הסידור של הצוות שלנו לעמדה ${esc(RV.post)}, כפי שאושר באפליקציה. הסידור המלא של כל העמדות יגיע מנתן ב"דיון חופשי" ויחליף את זה אוטומטית.</div>` + teamWeekHTML({name: RV.post, color: pc, rows}, NW, today);
-    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; viewWeek(); });
+    view.innerHTML = h + (RV.status === "open" ? `<div class="sech"><h2>📝 טיוטה של כל הצוות</h2><span>עוד לא סופי</span></div>` : `<div class="alert sw" style="margin:0 0 8px">✓ הסידור של הצוות שלנו לעמדה ${esc(RV.post)}, כפי שאושר באפליקציה. הסידור המלא של כל העמדות יגיע מנתן ב"דיון חופשי" ויחליף את זה אוטומטית.</div>`) + teamWeekHTML({name: RV.post, color: pc, rows}, NW, today);
+    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; render(); });
     return;
   }
   if (wk === "next" && !N) {
     view.innerHTML = h + `<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h2>הסידור לשבוע הבא עוד לא פורסם</h2>
       <p class="hint">${dm(NW)} עד ${dm(addDays(NW,6))}. הסידור מתפרסם בדרך כלל ברביעי או חמישי בקבוצת "דיון חופשי", ויופיע כאן אוטומטית.</p></div>`;
-    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; viewWeek(); });
+    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; render(); });
     return;
   }
   const isNext = wk === "next" && N, P = isNext ? N.posts : posts, B = isNext ? new Date(N.week_start + "T00:00:00") : W0;
@@ -522,7 +531,7 @@ function viewWeek(){
     view.innerHTML = h;
     view.querySelectorAll("td[data-why]").forEach(td => td.onclick = () => toast(td.dataset.why));
     view.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { rteam = b.dataset.rt; store.set("rteam", rteam); viewWeek(); });
-    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; viewWeek(); });
+    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; render(); });
     return;
   }
   h += `<div class="days" role="tablist">${DAYN.map((d,i)=>{ const dt = addDays(B,i);
@@ -544,7 +553,7 @@ function viewWeek(){
   view.querySelectorAll("td[data-why]").forEach(td => td.onclick = () => toast(td.dataset.why));
   view.querySelectorAll(".days button").forEach(b => b.onclick = () => { day = +b.dataset.i; viewWeek(); });
   view.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { rteam = b.dataset.rt; store.set("rteam", rteam); viewWeek(); });
-  view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; viewWeek(); });
+  view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; render(); });
 }
 
 function restWarnings(list){
@@ -1195,7 +1204,7 @@ function viewCons(){
         <label class="f">למה צריך יותר מ־3? (רק ראש הצוות רואה)<textarea id="creason">${esc(C.reasons || "")}</textarea></label>` : ""}
       <label class="f">הערה לראש הצוות (לא חובה)<textarea id="cnote2" placeholder="למשל: מעדיף לא שני לילות ברצף">${esc(C.note || "")}</textarea></label>
       ${C.submitted && C.submitted >= (C.at || "") ? `<div class="alert ok" style="margin:8px 0 0">✓ הוגש ${dm(new Date(C.submitted))} ${hhmm(new Date(C.submitted))}. אפשר לשנות עד שהטיוטה יוצאת, ראש הצוות יראה את השינוי.</div>`
-        : `<button type="button" class="btn pri" id="csub" style="width:100%;margin-top:8px">✓ להגיש את האילוצים</button><p class="hint" style="margin:4px 0 0">כל שינוי נשמר לבד. "להגיש" אומר לראש הצוות שסיימת.</p>`}
+        : `<div class="subbar"><button type="button" class="btn pri" id="csub">✓ סיימתי, להגיש לראש הצוות</button><p class="hint">נשמר לבד בכל לחיצה. ההגשה אומרת לראש הצוות שסיימת.</p></div>`}
       </div>`;
   } else if (consTab === "tpl") {
     const P = G.prof;
@@ -1766,11 +1775,11 @@ function viewAdmin(){
   if (!FBC) { view.innerHTML = `<div class="card"><h2>שיבוץ</h2><div class="alert bad">השרת עוד לא מחובר.</div></div>`; return; }
   if (aState === "idle" || aState === "loading") { view.innerHTML = `<div class="card"><p class="hint">טוען את נתוני הצוות…</p></div>`; loadAdmin(); return; }
   if (aState === "error") { view.innerHTML = `<div class="card"><div class="alert bad">אין חיבור לשרת. <button class="mebtn" id="aretry">נסה שוב</button></div></div>`; document.getElementById("aretry").onclick = () => { aState = "idle"; viewAdmin(); }; return; }
-  const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ["fair", "הוגנות"], ...(ADOC.owner ? [["pool", "שומרים"]] : [])];
-  if ((aTab === "pool" && !ADOC.owner) || aTab === "sos") aTab = "team";
+  const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ["fair", "הוגנות"], ...(ADOC.owner ? [["pool", "שומרים"], ["kpi", "מדדים"]] : [])];
+  if (((aTab === "pool" || aTab === "kpi") && !ADOC.owner) || aTab === "sos") aTab = "team";
   // 23.11 (Nitzan: simple, minimum scrolling): one compact strip instead of a title card
   let h = `<div id="waban"></div><div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-at="${k}" aria-selected="${aTab === k}">${l}</button>`).join("")}</div>
-    ${aTab !== "pool" && adminWeeks().length > 1 ? `<div class="wkbar"><span>צוות ${esc(TEAM_LABEL)} · שבוע</span>${adminWeeks().map((w, i) => `<button type="button" data-aw="${i}" aria-pressed="${aWeek === i}">${dm(w)} ${i === 0 ? "🔒" : consOpen(w) ? "✏️" : "⏳"}</button>`).join("")}</div>` : ""}`;
+    ${aTab !== "pool" && aTab !== "kpi" && adminWeeks().length > 1 ? `<div class="wkbar"><span>צוות ${esc(TEAM_LABEL)} · שבוע</span>${adminWeeks().map((w, i) => `<button type="button" data-aw="${i}" aria-pressed="${aWeek === i}">${dm(w)} ${i === 0 ? "🔒" : consOpen(w) ? "✏️" : "⏳"}</button>`).join("")}</div>` : ""}`;
   const AW = adminWeeks(); if (aWeek >= AW.length) aWeek = 0;
   const core = teamCore(ADOC), flo = teamFloaters(ADOC), W = [AW[aWeek]]; AWS = W[0];
   if (aTab === "team") {
@@ -1808,8 +1817,9 @@ function viewAdmin(){
     const fresh3 = (DATA.flags || []).filter(f => { const ts = (DATA.alertTs || {})[f]; return ts && Date.now() / 1000 - ts < 3 * 86400; });
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
 
+  } else if (aTab === "kpi") {   // 8.12 (Nitzan): the metrics get their own tab
+    loadHealth().then(ch => { if (ch && aTab === "kpi") viewAdmin(); }); h += metricsHTML();
   } else if (aTab === "pool") {
-    if (ADOC.owner) { loadHealth().then(ch => { if (ch && aTab === "pool") viewAdmin(); }); h += metricsHTML(); }
     // the guard pool by phone: everyone in the 4 bunker WhatsApp groups, kept up to date by the bot
     const R = (ROSTER && ROSTER.people) || {}, rows = Object.entries(R);
     const HID = ADOC.hiddenPhones || {};   // 23.11: numbers Nitzan took off the list (not a guard, or left)
@@ -1822,19 +1832,12 @@ function viewAdmin(){
     const sugHTML = (k, sg) => `<div class="sugg">💡 כנראה <b>${esc(sg.name)}</b>${sg.existing ? " (כבר ברשימה)" : " (שומר חדש)"}<button type="button" class="ga" data-sug="${esc(k)}">אשר</button><small>${sg.why.slice(0, 3).map(esc).join(" · ")}</small></div>`;
     const ok = v => v ? `<span style="color:var(--good);font-weight:700">✓</span>` : `<span style="color:var(--faint)">·</span>`;
     act.sort(([, a], [, b]) => (!!a.name - !!b.name) || a.name.localeCompare(b.name, "he"));
-    h += `<div class="card"><div class="stats s4"><div><b>${act.length}</b><span>בקבוצות</span></div><div><b>${cnt(p => p.app)}</b><span>נרשמו לאפליקציה</span></div><div><b>${cnt(p => p.verified)}</b><span>אימתו טלפון</span></div><div><b>${cnt(p => p.cal)}</b><span>סנכרנו יומן</span></div></div>
-      <p class="hint">${ROSTER ? "כל מי שנמצא ב־4 קבוצות הבונקר, לפי מספר טלפון. מתעדכן לבד מהוואטסאפ. עודכן " + esc(ROSTER.updated.replace("T", " ")) + "." : "הרשימה עוד לא נבנתה."} "?" = מספר שהבוט לא זיהה: אשר את ההצעה 💡, בחר שם, או "+ שם חדש".</p></div>
-      <div class="card flush"><ul class="list">
-      ${act.map(([k, p]) => { const tags = [`${p.groups.length}/4 קבוצות`, p.app ? "✓ נרשם" : "", p.verified ? "✓ אימת" : "", p.seen ? "נכנס " + esc(p.seen.slice(8, 10) + "." + p.seen.slice(5, 7).replace(/^0/, "")) : "", p.cal ? "✓ יומן" : "", p.push ? "🔔" : ""].filter(Boolean);
-        return `<li style="flex-wrap:wrap"><div class="s" style="min-width:0">${sel(k, p.name)}<span><bdi dir="ltr">${ph(k)}</bdi>${p.wa && p.wa !== p.name ? " · בוואטסאפ: " + esc(p.wa) : ""}</span>
-          <span class="tags">${tags.map(t => `<i>${t}</i>`).join("")}</span>${!p.name && p.suggest ? sugHTML(k, p.suggest) : ""}</div>${p.name && DIR.people.some(x => x.n === p.name && !x.left) ? `<button type="button" class="ga dim" data-off="${esc(p.name)}">יצא מהמשימה</button>` : `<button type="button" class="ga dim" data-hideph="${esc(k)}">הסר מהרשימה</button>`}</li>`; }).join("")}
-      </ul></div>
-
+    h += `<div class="sech"><h2>צוותים ומתגברים</h2><span>שינוי נכנס לכל האפליקציה תוך דקה</span></div>
       ${(() => { const TL = ["ניצן", "זהר", "חי", "שוקי"], ppl = DIR.people.filter(p => !p.left && ["core", "lead", "floater"].includes(p.type));
         const TA = ADOC.teamAssign || {}, cur = p => TA[p.n] || (p.type === "floater" ? "מתגבר" : p.team || "מתגבר");
         const AWk = adminWeeks(), fw = iso(AWk[Math.min(fWeek, AWk.length - 1)]), FP = ((ADOC.floatPlan = ADOC.floatPlan || {})[fw] = ADOC.floatPlan[fw] || {});
         const flo2 = ppl.filter(p => cur(p) === "מתגבר").map(p => p.n);
-        return `<div class="card"><h3>צוותים</h3><p class="hint" style="margin:0">שינוי נכנס לכל האפליקציה תוך דקה.</p>
+        return `<div class="card"><h3>צוותים</h3>
           <div class="tgrid">${[...TL, "מתגבר"].map(t => `<div class="tcol"><b>${t === "מתגבר" ? "מתגברים" : "צוות " + t}</b>${ppl.filter(p => cur(p) === t).map(p => `<label class="trow"><span>${esc(shortName(p.n))}</span><select data-tassign="${esc(p.n)}">${[...TL, "מתגבר"].map(x => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select></label>`).join("") || '<span class="hint">אין</span>'}</div>`).join("")}</div></div>
         <div class="card"><div class="row"><h3>מתגברים לשבוע</h3><div class="wkbar">${AWk.map((w, i) => `<button type="button" data-fweek="${i}" aria-pressed="${fWeek === i}">${dm(w)}</button>`).join("")}</div></div>
           <p class="hint" style="margin:0">בחר צוות, ואז לחץ על הימים שלו. כמה צבעים בשורה = מתגבר שמתחלק בין צוותים.</p>
@@ -1845,6 +1848,14 @@ function viewAdmin(){
               <span class="fpn${cnt > 5 ? " over" : ""}">${cnt ? cnt + (teams.size > 1 ? " · " + teams.size + " צוותים" : "") : ""}</span></div>`; }).join("")}
           <label class="f" style="margin-top:8px">תגבור מאיש צוות קבוע (לימים בודדים)<select id="fpadd"><option value="">בחר…</option>${ppl.filter(p => p.type !== "floater" && !FP[p.n]).map(p => `<option value="${esc(p.n)}">${esc(p.n)} · צוות ${esc(cur(p))}</option>`).join("")}</select></label>
           ${flo2.some(n => Object.keys(fpMap(FP[n])).length > 5) ? `<p class="hint" style="color:var(--bad);margin:6px 0 0">⚠ מתגבר עם יותר מ־5 ימים בבונקר: יקבל לכל היותר 5 משמרות.</p>` : ""}</div>`; })()}
+      <div class="sech"><h2>אנשים ומספרים</h2><span>${act.length} בקבוצות</span></div>
+<div class="card"><div class="stats s4"><div><b>${act.length}</b><span>בקבוצות</span></div><div><b>${cnt(p => p.app)}</b><span>נרשמו לאפליקציה</span></div><div><b>${cnt(p => p.verified)}</b><span>אימתו טלפון</span></div><div><b>${cnt(p => p.cal)}</b><span>סנכרנו יומן</span></div></div>
+      <p class="hint">${ROSTER ? "כל מי שנמצא ב־4 קבוצות הבונקר, לפי מספר טלפון. מתעדכן לבד מהוואטסאפ. עודכן " + esc(ROSTER.updated.replace("T", " ")) + "." : "הרשימה עוד לא נבנתה."} "?" = מספר שהבוט לא זיהה: אשר את ההצעה 💡, בחר שם, או "+ שם חדש".</p></div>
+      <div class="card flush"><ul class="list">
+      ${act.map(([k, p]) => { const tags = [`${p.groups.length}/4 קבוצות`, p.app ? "✓ נרשם" : "", p.verified ? "✓ אימת" : "", p.seen ? "נכנס " + esc(p.seen.slice(8, 10) + "." + p.seen.slice(5, 7).replace(/^0/, "")) : "", p.cal ? "✓ יומן" : "", p.push ? "🔔" : ""].filter(Boolean);
+        return `<li style="flex-wrap:wrap"><div class="s" style="min-width:0">${sel(k, p.name)}<span><bdi dir="ltr">${ph(k)}</bdi>${p.wa && p.wa !== p.name ? " · בוואטסאפ: " + esc(p.wa) : ""}</span>
+          <span class="tags">${tags.map(t => `<i>${t}</i>`).join("")}</span>${!p.name && p.suggest ? sugHTML(k, p.suggest) : ""}</div>${p.name && DIR.people.some(x => x.n === p.name && !x.left) ? `<button type="button" class="ga dim" data-off="${esc(p.name)}">יצא מהמשימה</button>` : `<button type="button" class="ga dim" data-hideph="${esc(k)}">הסר מהרשימה</button>`}</li>`; }).join("")}
+      </ul></div>
       <div class="card"><label class="f">הוסף שומר לרשימה<select id="addg"><option value="">בחר…</option>${DIR.people.filter(p => !p.left && !core.includes(p.n) && !flo.includes(p.n)).map(p => `<option>${esc(p.n)}</option>`).join("")}</select></label>
       <p class="hint">קבוע = 5 משמרות ו־2 ימי חופש. מתגבר = משלים את 28 המשמרות. "עוד לא מילא" אחרי שלישי 12:00 = כדאי תזכורת.</p></div>
       ${(() => { const out = DIR.people.filter(p => p.left).sort((a, b) => b.left.localeCompare(a.left)); return out.length ? `<div class="card"><details><summary class="hint" style="cursor:pointer">יצאו מהמשימה (${out.length})</summary>${out.map(p => `<p class="hint" style="margin:4px 0">${esc(p.n)} · מ־${esc(p.left.slice(8, 10) + "." + p.left.slice(5, 7))}</p>`).join("")}</details></div>` : ""; })()}
@@ -2298,7 +2309,7 @@ function reviewGuardHTML(){
 let rvScore = 0, rvNote = "", rvDraftCant = [];
 function injectReview(){
   const html = reviewGuardHTML(); if (!html) return;
-  const box = document.createElement("div"); box.innerHTML = html; view.prepend(box);
+  const box = document.createElement("div"); box.innerHTML = html; const sg = view.querySelector(".seg"); if (sg) sg.after(box); else view.prepend(box);
   box.querySelectorAll("[data-rvc]").forEach(td => td.onclick = () => { const k = td.dataset.rvc; rvDraftCant = rvDraftCant.includes(k) ? rvDraftCant.filter(x => x !== k) : [...rvDraftCant, k]; render(); });
   box.querySelectorAll("[data-rvs]").forEach(b => b.onclick = () => { rvScore = +b.dataset.rvs; const n = document.getElementById("rvnote"); if (n) rvNote = n.value; render(); });
   const n = box.querySelector("#rvnote"); if (n) n.oninput = () => { rvNote = n.value; };
@@ -2502,11 +2513,34 @@ if (ADMIN && FBC) { const tb = document.getElementById("tabs"); tb.style.gridTem
   b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l4-4 3 3 5-6"/><circle cx="18" cy="9" r="1.5"/></svg>שיבוץ`; tb.appendChild(b); }
 if (tab === "plan" && !(ADMIN && FBC)) tab = "now";
 if (TOKEN && FBC) loadGuard();
+// 8.12 (Nitzan): a red dot on the tab that waits for the guard: a draft to rate (סידור), constraints not submitted (אילוצים)
+const rvPending = () => !!(RV && RV.status === "open" && GDOC && me && (RV.names || []).some(n => same(n, me)) && (((GDOC.review || {})[RV.ws]) || {}).v !== RV.v);
+function consPending(){
+  if (!GDOC || !me || typeof planWeeks !== "function") return false;
+  const w = planWeeks()[0]; if (!consOpen(w)) return false;
+  const C = (GDOC.cons || {})[iso(w)]; return !(C && C.submitted && C.submitted >= (C.at || ""));
+}
+function badges(){
+  document.querySelectorAll("#tabs button").forEach(b => { const on = (b.dataset.t === "week" && rvPending()) || (b.dataset.t === "cons" && consPending());
+    let d = b.querySelector(".bdg"); if (on && !d) { d = document.createElement("span"); d.className = "bdg"; b.appendChild(d); } else if (!on && d) d.remove(); });
+}
 function render(){
   document.getElementById("mebtn").textContent = "⚙ " + (me || "הגדרות");
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === tab));
+  if (tab === "week" && !wkAuto && rvPending()) { wk = "next"; wkAuto = true; }
   (VIEWS[tab] || viewNow)();
-  if (tab === "now" || tab === "home") injectReview();
+  if (tab === "now" || tab === "home") rvBanner();
+  if (tab === "week" && wk === "next") injectReview();
+  badges();
+}
+// the home screen only points to the draft; the draft itself lives in סידור ← שבוע הבא
+function rvBanner(){
+  if (!rvPending()) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "rvban";
+  const due = new Date(RV.due);
+  b.innerHTML = `<i>📝</i><div><b>טיוטת הסידור לשבוע ${dm(new Date(RV.ws + "T00:00:00"))} מחכה לך</b><span>תן ציון 1 עד 5 עד ${DAYN[due.getDay()]} ${hhmm(due)}. לוקח 10 שניות.</span></div><em>לטיוטה ←</em>`;
+  b.onclick = () => { tab = "week"; wk = "next"; store.set("tab", tab); render(); window.scrollTo(0, 0); };
+  view.prepend(b);
 }
 if (PILOT) { const tb = document.getElementById("tabs");
   const I = {home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>', week: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', cons: '<svg viewBox="0 0 24 24"><path d="M5 19h4l10-10-4-4L5 15z"/></svg>', inbox: '<svg viewBox="0 0 24 24"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>', plan: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>'};
@@ -2515,7 +2549,7 @@ if (PILOT) { const tb = document.getElementById("tabs");
   if (!T.some(([k]) => k === tab)) tab = "home"; if (rteam === null && me) rteam = myTeamOf(me); }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; store.set("tab", tab); if (tab === "inbox") LIN = null; render(); window.scrollTo(0,0); });
 render();
-setInterval(() => { if (tab === "now" && !document.activeElement?.closest?.(".rvg")) { viewNow(); injectReview(); } }, 60000);
+setInterval(() => { if (tab === "now" && !document.activeElement?.closest?.(".rvg")) { viewNow(); rvBanner(); } badges(); }, 60000);
 
 }
 
@@ -2536,7 +2570,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "f0b633c6fd45";
+  const BUILD = "101c7de9e091";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
