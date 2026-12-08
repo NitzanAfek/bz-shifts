@@ -164,6 +164,10 @@ textarea{min-height:90px;resize:vertical}
 .subbar .btn{width:100%;font-size:17px;padding:14px}.subbar p{margin:4px 0 0;text-align:center}
 .rvban{display:flex;align-items:center;gap:10px;background:var(--swapbg);border:1.5px solid var(--swap);border-radius:14px;padding:12px 14px;margin:0 0 10px;cursor:pointer;font:inherit;width:100%;text-align:start;color:var(--ink)}
 .rvban b{display:block;font-size:16px}.rvban span{font-size:13px;color:var(--muted)}.rvban i{font-style:normal;font-size:26px}.rvban em{margin-inline-start:auto;font-style:normal;font-weight:700;color:var(--acc);white-space:nowrap}
+.sc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.st{font:inherit;text-align:start;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;border:1.5px solid;cursor:pointer;color:var(--ink)}.st.ok{background:var(--goodbg);border-color:var(--good)}.st.no{background:var(--badbg);border-color:var(--bad)}.st[aria-expanded="true"]{box-shadow:0 0 0 3px var(--acc)}
+.st .ic{font-size:20px}.st b{font-size:13px}.st strong{font-size:18px;line-height:1.2}.st small{font-size:11px;color:var(--muted)}.st em{font-style:normal;font-size:11.5px;font-weight:700}
+.kdet{border-top:1px solid var(--line);padding-top:4px}.tr{display:grid;grid-template-columns:1fr 70px;gap:2px 8px;border-top:1px solid var(--line);padding:8px 0}.tr:first-of-type{border-top:0}.tr b{font-size:14px}.tr small{display:block;color:var(--muted);font-size:11px}.tr .tv{font-size:20px;font-weight:800;text-align:end}.tr svg{grid-column:1/-1}
+.todo{margin:0;padding-inline-start:20px;font-size:14px;line-height:1.6;color:var(--ink)}
 .sech{display:flex;align-items:baseline;gap:8px;margin:18px 4px 6px}.sech h2{margin:0;font-size:19px}.sech span{color:var(--muted);font-size:13px}
 button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .sheet{position:fixed;inset:0;background:rgba(10,14,22,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
@@ -1737,29 +1741,56 @@ function metricRow(label, target, vals, fmt, ok, unit = ""){
   return `<div class="mrow"><div class="mtxt"><b>${label}</b><span>יעד: ${target}</span></div>
     <div class="mbars">${bars}</div><div class="mval" style="color:${good ? "var(--good)" : "var(--bad)"}">${fmt(last.v)}${unit}</div></div>`;
 }
+// 8.12 (Nitzan chose option A): 4 status cards, each answers one question; a tap opens its trend lines.
+// "prefer" granted is gone: with many ↑ marks and 5 shifts it is low by design and says nothing. What matters is how
+// well we kept the "prefer not" and the blocks.
+let kpiOpen = "";
+function sparkSVG(vals, ok){
+  const vs = vals.filter(x => x.v != null); if (!vs.length) return `<p class="hint" style="margin:0">אין עדיין נתונים.</p>`;
+  const lo = Math.min(...vs.map(x => x.v)), hi = Math.max(...vs.map(x => x.v)), rg = (hi - lo) || 1, W = 300, H = 46;
+  const P = vs.map((x, i) => [W - 14 - i * (W - 28) / Math.max(1, vs.length - 1), 8 + (H - 22) * (1 - (x.v - lo) / rg)]);   // RTL: oldest on the right
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img"><polyline points="${P.map(p => p.map(Math.round).join(",")).join(" ")}" fill="none" stroke="var(--faint)" stroke-width="1.5"/>
+    ${P.map((p, i) => `<circle cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="4" fill="${ok(vs[i].v) ? "var(--good)" : "var(--bad)"}"/>`).join("")}
+    <text x="${W - 4}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${vs[0].k}</text><text x="4" y="${H - 1}" font-size="10" fill="var(--muted)">${vs[vs.length - 1].k}</text></svg>`;
+}
 function metricsHTML(){
-  const H = HEALTH; if (!H) return "";
+  const H = HEALTH; if (!H) return `<div class="card"><p class="hint">טוען מדדים…</p></div>`;
   const days = (H.days || []).slice(-14), Q = (H.quality && H.quality.weeks) || [], S = (H.quality && H.quality.spread) || {}, nw = H.now || {};
-  const dk = d => +d.slice(8, 10) + "." + +d.slice(5, 7), W = k => Q.map(w => ({k: dk(w.week), v: k(w)}));
-  const id = x => x, pct = x => Math.round(x);
+  const dk = d => +d.slice(8, 10) + "." + +d.slice(5, 7), W = f => Q.map(w => ({k: dk(w.week), v: f(w)}));
+  const lastOf = f => { for (let i = Q.length - 1; i >= 0; i--) { const v = f(Q[i]); if (v != null) return {v, w: dk(Q[i].week)}; } return null; };
+  const today = days[days.length - 1] || {}, prevD = days[days.length - 2] || {};
+  const cb = lastOf(w => w.cons && w.cons.b), cn = lastOf(w => w.cons && w.cons.n), ag = lastOf(w => w.against);
+  const satW = Q.slice().reverse().find(w => w.draft_score != null || w.satisfaction != null), sat = satW ? {v: satW.draft_score ?? satW.satisfaction, w: dk(satW.week)} : null,
+    satN = satW ? {v: satW.draft_score != null ? satW.draft_votes : satW.votes} : null;
+  const sp = [S.nt, S.sat, S.off].filter(v => v != null);
+  const T = [
+    {k: "wa", ic: "🔌", t: "הבוט עובד?", v: today.uptime != null ? today.uptime + "%" : "·", sub: "זמן מחובר היום · יעד 99%", ok: today.uptime >= 99,
+     note: today.outages != null ? `${today.outages} ניתוקים קצרים היום` : "",
+     rows: [["זמן מחובר", "99%", days.map(d => ({k: dk(d.d), v: d.uptime})), v => v >= 99, "%"], ["ניתוקים ביום", "0", days.map(d => ({k: dk(d.d), v: d.outages})), v => v === 0, ""], ["החלפות שנקלטו תוך 10 דק׳", "99%", W(w => w.accuracy), v => v >= 99, "%"]]},
+    {k: "cons", ic: "🎯", t: "כיבדנו אילוצים?", v: cb || cn ? `⛔ ${cb ? cb.v : "·"}% · ↓ ${cn ? cn.v : "·"}%` : "·", sub: `חסימות · "מעדיף שלא"${cb ? " · שבוע " + cb.w : ""}`, ok: cb && cb.v === 100 && cn && cn.v >= 85,
+     note: ag ? `שובצו נגד: ${ag.v.b || 0} חסימות, ${ag.v.n || 0} "מעדיף שלא"` : "",
+     rows: [["חסימות שכובדו", "100%", W(w => w.cons && w.cons.b), v => v === 100, "%"], ["\"מעדיף שלא\" שכובד", "85%", W(w => w.cons && w.cons.n), v => v >= 85, "%"], ["משמרות על חסימה", "0", W(w => w.against && w.against.b), v => v === 0, ""], ["משמרות על \"מעדיף שלא\"", "יורד", W(w => w.against && w.against.n), v => v <= 4, ""]]},
+    {k: "sat", ic: "🙂", t: "הצוות מרוצה?", v: sat ? sat.v : "·", sub: `ציון 1 עד 5 · יעד 4${sat ? " · שבוע " + sat.w : ""}`, ok: sat && sat.v >= 4, note: satN ? `${satN.v} ענו` : "עוד אין ציונים",
+     rows: [["ציון הטיוטה מהצוות", "4", W(w => w.draft_score), v => v >= 4, ""], ["סקר בקבוצה", "4", W(w => w.satisfaction), v => v >= 4, ""], ["החלפות אחרי פרסום", "5 ומטה", W(w => w.swaps), v => v <= 5, ""]]},
+    {k: "fair", ic: "⚖️", t: "זה הוגן?", v: `לילות ${S.nt ?? "·"} · שבתות ${S.sat ?? "·"}`, sub: "הפער בצוות ב־6 שבועות · יעד עד 2", ok: sp.length && sp.every(v => v <= 2), note: S.off != null ? `ימי חופש: פער ${S.off}` : "",
+     rows: [["מנוחה פחות מ־8 שעות", "0", W(w => w.rest_lt8), v => v === 0, ""], ["משבצות ריקות", "0", W(w => w.empty), v => v === 0, ""]]}];
+  // what to fix, from the latest values that miss their target
+  const todo = [];
+  const lw = Q[Q.length - 1] || {};
+  if (cb && cb.v < 100) todo.push(`${ag ? ag.v.b : "חלק מה"} משמרות שובצו על חסימה (שבוע ${cb.w}).`);
+  if (cn && cn.v < 85) todo.push(`רק ${cn.v}% מה"מעדיף שלא" כובד (יעד 85%).`);
+  if (lw.rest_lt8 > 0) todo.push(`${lw.rest_lt8} פעמים מנוחה של פחות מ־8 שעות בין משמרות.`);
+  if (lw.swaps > 5) todo.push(`${lw.swaps} החלפות אחרי פרסום (יעד 5 ומטה).`);
+  if (lw.empty > 0) todo.push(`${lw.empty} משבצות ריקות בסידור.`);
+  if (today.outages > 0) todo.push(`${today.outages} ניתוקים קצרים של הבוט היום.`);
+  if (sp.some(v => v > 2)) todo.push(`פער של ${Math.max(...sp)} בין מי שעשה הכי הרבה להכי מעט (לילות או שבתות).`);
+  const okN = T.filter(x => x.ok).length;
   let h = `<div class="card"><div class="row"><h3>מדדים</h3><span class="pill ${nw.connected ? "ok" : "bad"}">הבוט ${nw.connected ? "מחובר" : "מנותק"}</span></div>
-    <p class="hint" style="margin:0 0 4px">כל עמודה = שבוע (בחיבור: יום). ירוק = ביעד, אדום = לא.</p>
-    <div class="msec">חיבור לוואטסאפ</div>
-    ${metricRow("זמן מחובר", "99%", days.map(d => ({k: dk(d.d), v: d.uptime})), pct, v => v >= 99, "%")}
-    ${metricRow("ניתוקים ביום", "0", days.map(d => ({k: dk(d.d), v: d.outages})), id, v => v === 0)}
-    ${metricRow("החלפות שהגיעו תוך 10 דק׳", "99%", W(w => w.accuracy), pct, v => v >= 99, "%")}
-    <div class="msec">איכות השיבוץ</div>
-    ${metricRow("חסימות שכובדו", "100%", W(w => w.cons.b), pct, v => v === 100, "%")}
-    ${metricRow("\"מעדיף שלא\" שכובד", "85%", W(w => w.cons.n), pct, v => v >= 85, "%")}
-    ${metricRow("\"מעדיף\" שניתן", "50%", W(w => w.cons.p), pct, v => v >= 50, "%")}
-    ${metricRow("החלפות אחרי פרסום", "יורד", W(w => w.swaps), id, v => v <= 5)}
-    ${metricRow("מנוחה פחות מ־8 שעות", "0", W(w => w.rest_lt8), id, v => v === 0)}
-    ${metricRow("משבצות ריקות", "0", W(w => w.empty), id, v => v === 0)}
-    ${metricRow("שביעות רצון (סקר)", "4 מתוך 5", W(w => w.satisfaction), id, v => v >= 4)}
-    ${metricRow("ציון הטיוטה מהצוות", "4 מתוך 5", W(w => w.draft_score), id, v => v >= 4)}
-    <div class="msec">פער בצוות ב־6 שבועות</div>
-    <div class="mgap">${[["לילות", S.nt], ["שבתות", S.sat], ["ימי חופש", S.off]].map(([l, v]) => `<div><b style="color:${v == null ? "var(--faint)" : v <= 2 ? "var(--good)" : "var(--bad)"}">${v == null ? "·" : v}</b><span>${l}</span></div>`).join("")}</div>
-    <p class="hint" style="margin:6px 0 0">פער = בין מי שקיבל הכי הרבה להכי מעט. יעד: עד 2.</p></div>`;
+    <p class="hint" style="margin:0">${okN} מתוך 4 ביעד. לחיצה על כרטיס פותחת את המגמה.</p>
+    <div class="sc">${T.map(x => `<button type="button" class="st ${x.ok ? "ok" : "no"}" data-kt="${x.k}" aria-expanded="${kpiOpen === x.k}"><span class="ic">${x.ic}</span><b>${x.t}</b><strong>${x.v}</strong><small>${x.sub}</small>${x.note ? `<em>${x.note}</em>` : ""}</button>`).join("")}</div>
+    ${(o => o ? `<div class="kdet"><h3 style="margin:4px 0 0">${o.ic} ${o.t}</h3>${o.rows.map(([l, tg, vals, ok, u]) => { const vs = vals.filter(x => x.v != null), last = vs[vs.length - 1];
+      return `<div class="tr"><div><b>${l}</b><small>יעד ${tg}</small></div><div class="tv" style="color:${last == null ? "var(--faint)" : ok(last.v) ? "var(--good)" : "var(--bad)"}">${last == null ? "·" : last.v + u}</div>${sparkSVG(vals, ok)}</div>`; }).join("")}</div>` : "")(T.find(x => x.k === kpiOpen))}</div>
+    ${todo.length ? `<div class="card"><h3>${todo.length === 1 ? "דבר אחד לטפל בו" : todo.length + " דברים לטפל בהם"}</h3><ol class="todo">${todo.map(t => `<li>${t}</li>`).join("")}</ol></div>` : `<div class="card"><p class="hint" style="margin:0">✓ הכל ביעד.</p></div>`}`;
   return h;
 }
 let HBS = null, hbsAt = 0;
@@ -1982,6 +2013,7 @@ function viewAdmin(){
   view.querySelectorAll("[data-aw]").forEach(b => b.onclick = () => { aWeek = +b.dataset.aw; aPost = ""; draft = null; viewAdmin(); });
   const ap = document.getElementById("apost"); if (ap) ap.onchange = () => { aPost = ap.value; draft = null; };
   view.querySelectorAll("[data-cap]").forEach(i => i.oninput = () => { aCaps[i.dataset.cap] = Math.max(0, Math.min(5, +i.value || 0)); });
+  view.querySelectorAll("[data-kt]").forEach(b => b.onclick = () => { kpiOpen = kpiOpen === b.dataset.kt ? "" : b.dataset.kt; viewAdmin(); });
   view.querySelectorAll("[data-offfix]").forEach(b => b.onclick = () => { const [n, w, v] = b.dataset.offfix.split("|"); ADOC.offFix = ADOC.offFix || {}; ADOC.offFix[n + "|" + w] = v === "1"; saveAdmin(); toast(v === "1" ? "נספר כ־3 ימי חופש" : "לא נספר"); viewAdmin(); });
   view.querySelectorAll("[data-fsh]").forEach(b => b.onclick = () => { const [n, si] = b.dataset.fsh.split("|"); setWeekFloater(iso(W[0]), n, o => { const cur = o.shifts || [0, 1, 2, 3]; o.shifts = cur.includes(+si) ? cur.filter(x => x !== +si) : [...cur, +si].sort(); if (!o.shifts.length) o.shifts = [+si]; }); });
   view.querySelectorAll("[data-fpick]").forEach(b => b.onclick = () => { fOpen = fOpen === b.dataset.fpick ? "" : b.dataset.fpick; viewAdmin(); });
@@ -2570,7 +2602,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "101c7de9e091";
+  const BUILD = "4b1a2d099aea";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
