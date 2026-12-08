@@ -989,9 +989,14 @@ const STATE_TXT = ["ניטרלי", "מעדיף", "מעדיף שלא", "חסום"
 // ---- fairness ledger: the shifts each guard was given in the published rosters (Nitzan, 20.11) ----
 function ledgerOf(n){
   const rows = LED.people[canonN(n)] || {};
-  const t = {sh: 0, nt: 0, fri: 0, sat: 0, w: 0, three: 0, last3: -1};
+  const t = {sh: 0, nt: 0, fri: 0, sat: 0, w: 0, three: 0, last3: -1, real: [], ask: []};
+  const OF = (typeof ADOC !== "undefined" && ADOC && ADOC.offFix) || {};
   LED.weeks.forEach((w, i) => { const x = rows[w]; if (!x) return; t.sh += x.sh; t.nt += x.nt; t.fri += x.fri; t.sat += x.sat;
-    if (LED.complete[w]) { t.w++; if (x.off >= 3) { t.three++; t.last3 = i; } } });
+    if (!LED.complete[w]) return; t.w++;
+    // 8.12: 3 days off that happened after publishing (a lead moved his shift) count once confirmed, in chat or with a tap
+    const ok = x.offFix != null ? x.offFix >= 3 : OF[canonN(n) + "|" + w] === true && x.offAct >= 3;
+    if (x.off >= 3 || ok) { t.three++; t.last3 = i; if (x.off < 3) t.real.push(w); }
+    else if (x.offAct >= 3 && OF[canonN(n) + "|" + w] == null) t.ask.push(w); });
   return t;
 }
 // Shabbat history (Eliran, 22.11): "every roster I put all the old ones side by side and saw who did Shabbat when".
@@ -1854,8 +1859,9 @@ function viewAdmin(){
     const order = R.slice().sort((a, b) => (b.H.ago ?? 99) - (a.H.ago ?? 99));
     h += `<div class="fairtop"><span>⚖ תור לשבת:</span>${order.map((r, i) => `<b class="${i === 0 ? "nx" : ""}">${i + 1}. ${esc(r.n)}</b>`).join("")}</div>
     <div class="card flush"><div class="tw"><table class="fairt"><thead><tr><th style="text-align:start">שומר</th><th>משמרות</th><th>לילות</th><th>שבתות</th><th>שבת אחרונה</th><th>3 ימי חופש</th></tr></thead><tbody>
-      ${R.map(r => `<tr><th>${esc(r.n)}</th><td>${r.L.sh}</td>${cell(r.L.nt, A.nt)}${cell(r.L.sat, A.sat)}<td>${r.H.ago == null ? "—" : r.H.ago === 1 ? "שבוע שעבר" : "לפני " + r.H.ago}</td><td>${r.L.three}/${r.L.w}</td></tr>`).join("")}
+      ${R.map(r => `<tr><th>${esc(r.n)}</th><td>${r.L.sh}</td>${cell(r.L.nt, A.nt)}${cell(r.L.sat, A.sat)}<td>${r.H.ago == null ? "—" : r.H.ago === 1 ? "שבוע שעבר" : "לפני " + r.H.ago}</td><td>${r.L.three}/${r.L.w}${r.L.real.map(w => `<small class="hi" title="${esc(((LED.people[canonN(r.n)] || {})[w] || {}).why || "")}">✱ ${dm(new Date(w + "T00:00:00"))} בפועל</small>`).join("")}${r.L.ask.map(w => `<small>${dm(new Date(w + "T00:00:00"))}: 3 בפועל? <button type="button" class="btn sec sm" data-offfix="${esc(canonN(r.n))}|${w}|1">✓</button> <button type="button" class="btn sec sm" data-offfix="${esc(canonN(r.n))}|${w}|0">✗</button></small>`).join("")}</td></tr>`).join("")}
       <tr class="avg"><th>ממוצע</th><td>${A.sh.toFixed(1)}</td><td>${A.nt.toFixed(1)}</td><td>${A.sat.toFixed(1)}</td><td></td><td></td></tr></tbody></table></div></div>
+    <p class="hint">✱ בפועל = הסידור שפורסם נתן 2 ימי חופש, אבל אחרי הפרסום משמרת שלו עברה למישהו אחר ויצאו 3. נספר בתור כמו כל 3 ימי חופש. "3 בפועל?" = לפי הדיווחים מהעמדות, מחכה לאישור שלך.</p>
     <p class="hint">${LED.weeks.length} שבועות לפי הסידורים שפורסמו. <span class="hi">אדום</span> = מעל הממוצע, השיבוץ יוריד לו. <span class="lo">ירוק</span> = מתחת, יקבל קודם. שבת = ו׳ ערב עד ש׳ צהריים. התנדבות ("מעדיף") לא נספרת.</p>
     <div class="card"><details><summary style="cursor:pointer;font-weight:700">לוח שבתות מלא</summary>
     <div class="tw"><table class="shabt"><thead><tr><th style="text-align:start">שומר</th>${LED.weeks.map(w => `<th>${dm(new Date(w + "T00:00:00"))}</th>`).join("")}</tr></thead><tbody>
@@ -1955,6 +1961,7 @@ function viewAdmin(){
   view.querySelectorAll("[data-aw]").forEach(b => b.onclick = () => { aWeek = +b.dataset.aw; aPost = ""; draft = null; viewAdmin(); });
   const ap = document.getElementById("apost"); if (ap) ap.onchange = () => { aPost = ap.value; draft = null; };
   view.querySelectorAll("[data-cap]").forEach(i => i.oninput = () => { aCaps[i.dataset.cap] = Math.max(0, Math.min(5, +i.value || 0)); });
+  view.querySelectorAll("[data-offfix]").forEach(b => b.onclick = () => { const [n, w, v] = b.dataset.offfix.split("|"); ADOC.offFix = ADOC.offFix || {}; ADOC.offFix[n + "|" + w] = v === "1"; saveAdmin(); toast(v === "1" ? "נספר כ־3 ימי חופש" : "לא נספר"); viewAdmin(); });
   view.querySelectorAll("[data-fsh]").forEach(b => b.onclick = () => { const [n, si] = b.dataset.fsh.split("|"); setWeekFloater(iso(W[0]), n, o => { const cur = o.shifts || [0, 1, 2, 3]; o.shifts = cur.includes(+si) ? cur.filter(x => x !== +si) : [...cur, +si].sort(); if (!o.shifts.length) o.shifts = [+si]; }); });
   view.querySelectorAll("[data-fpick]").forEach(b => b.onclick = () => { fOpen = fOpen === b.dataset.fpick ? "" : b.dataset.fpick; viewAdmin(); });
   view.querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { const [n, d] = b.dataset.fd.split("|"); setWeekFloater(iso(W[0]), n, o => {
@@ -2519,7 +2526,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "1d6e0c27a040";
+  const BUILD = "3f3d249da22c";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
