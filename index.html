@@ -361,7 +361,8 @@ td[data-why]{cursor:pointer}
 .tg.dayc{opacity:.75}
 .legend2{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
 .legend2 .st1{color:var(--good);font-weight:700}.legend2 .st2{color:var(--swap);font-weight:700}.legend2 .st3{color:var(--bad);font-weight:700}
-.stats.s4{grid-template-columns:repeat(4,1fr)}.stats.s4 b{font-size:20px}
+.stats.s4{grid-template-columns:repeat(4,1fr)}.stats.s4 b{font-size:20px}.stats.s5{grid-template-columns:repeat(5,1fr);gap:6px}.stats.s5 b{font-size:19px}.stats.s5 span{font-size:11.5px}
+.tags i{white-space:nowrap}.list li.prow{align-items:flex-start}.list li.prow .ga{padding:3px 9px;font-size:11.5px;margin-top:8px;flex:none}
 td.bad{background:var(--badbg)}td small,th small{display:block}
 p.fl{margin:0;font-size:15px;line-height:1.6}p.fl .hi{color:var(--bad);font-weight:700}p.fl .lo{color:var(--good);font-weight:700}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tags i{font-style:normal;font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
@@ -1149,7 +1150,8 @@ async function loadGuard(){
     // a verified team lead: the bot puts his team's scheduler key in his own doc, the app turns on the "שיבוץ" tab (21.11)
     if (GDOC && GDOC.adminKey && store.get("a", "") !== GDOC.adminKey) { store.set("a", GDOC.adminKey); location.reload(); return; }
     // usage (Nitzan, 21.11): when a registered guard last opened the app, at most one write an hour
-    if (GDOC && (!GDOC.seen || Date.now() - Date.parse(GDOC.seen) > 3600e3)) { GDOC.seen = new Date().toISOString(); GDOC.opens = (GDOC.opens || 0) + 1; saveGuard(); }
+    const hs = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;   // 8.12: opened from the home screen icon
+    if (GDOC && ((!GDOC.seen || Date.now() - Date.parse(GDOC.seen) > 3600e3) || (hs && !GDOC.home))) { GDOC.seen = new Date().toISOString(); GDOC.opens = (GDOC.opens || 0) + 1; if (hs && !GDOC.home) GDOC.home = GDOC.seen; saveGuard(); }
   } catch(e) { gState = "error"; }
   render();
 }
@@ -1997,11 +1999,11 @@ function viewAdmin(){
           ${flo2.some(n => Object.keys(fpMap(FP[n])).length > 5) ? `<p class="hint" style="color:var(--bad);margin:6px 0 0">⚠ מתגבר עם יותר מ־5 ימים בבונקר: יקבל לכל היותר 5 משמרות.</p>` : ""}</div>`; })()}
       <div class="card"><label class="f">הוסף שומר לרשימה<select id="addg"><option value="">בחר…</option>${DIR.people.filter(p => !p.left && !core.includes(p.n) && !flo.includes(p.n)).map(p => `<option>${esc(p.n)}</option>`).join("")}</select></label>
       <p class="hint">קבוע = 5 משמרות ו־2 ימי חופש. מתגבר = משלים את 28 המשמרות. "עוד לא מילא" אחרי שלישי 12:00 = כדאי תזכורת.</p></div>`;
-    else { const prow = ([k, p]) => { const tags = [`${p.groups.length}/4 קבוצות`, p.app ? "✓ נרשם" : "", p.verified ? "✓ אימת" : "", p.seen ? "נכנס " + esc(p.seen.slice(8, 10) + "." + p.seen.slice(5, 7).replace(/^0/, "")) : "", p.cal ? "✓ יומן" : "", p.push ? "🔔" : ""].filter(Boolean);
-        return `<li style="flex-wrap:wrap"><div class="s" style="min-width:0">${roleOf(p) ? `<b style="font-size:13px;color:var(--acc)">${roleOf(p)}</b>` : ""}${sel(k, p.name)}<span><bdi dir="ltr">${ph(k)}</bdi>${p.wa && p.wa !== p.name ? " · בוואטסאפ: " + esc(p.wa) : ""}</span>
+    else { const prow = ([k, p]) => { const tags = [`${p.groups.length}/4 קבוצות`, p.app ? "✓ נרשם" : "", p.verified ? "✓ אימת" : "", p.seen ? "נכנס " + esc(p.seen.slice(8, 10) + "." + p.seen.slice(5, 7).replace(/^0/, "")) : "", p.home ? "📱 מסך הבית" : "", p.cal ? "✓ יומן" : "", p.push ? "🔔" : ""].filter(Boolean);
+        return `<li class="prow"><div class="s" style="min-width:0">${roleOf(p) ? `<b style="font-size:13px;color:var(--acc)">${roleOf(p)}</b>` : ""}${sel(k, p.name)}<span><bdi dir="ltr">${ph(k)}</bdi>${p.wa && p.wa !== p.name ? " · בוואטסאפ: " + esc(p.wa) : ""}</span>
           <span class="tags">${tags.map(t => `<i>${t}</i>`).join("")}</span>${!p.name && p.suggest ? sugHTML(k, p.suggest) : ""}</div>${p.name && DIR.people.some(x => x.n === p.name && !x.left) ? `<button type="button" class="ga dim" data-off="${esc(p.name)}">יצא מהמשימה</button>` : `<button type="button" class="ga dim" data-hideph="${esc(k)}">הסר מהרשימה</button>`}</li>`; };
     h += `      <div class="sech"><h2>אנשים ומספרים</h2><span>${guards.length} שומרים${staff.length ? " · " + staff.length + " סגל" : ""}</span></div>
-<div class="card"><div class="stats s4"><div><b>${guards.length}</b><span>שומרים בקבוצות</span></div><div><b>${cnt(p => p.app)}</b><span>נרשמו לאפליקציה</span></div><div><b>${cnt(p => p.verified)}</b><span>אימתו טלפון</span></div><div><b>${cnt(p => p.cal)}</b><span>סנכרנו יומן</span></div></div>
+<div class="card"><div class="stats s5"><div><b>${guards.length}</b><span>בקבוצות</span></div><div><b>${cnt(p => p.app)}</b><span>נרשמו</span></div><div><b>${cnt(p => p.verified)}</b><span>אימתו</span></div><div><b>${cnt(p => p.home)}</b><span>מסך הבית</span></div><div><b>${cnt(p => p.cal)}</b><span>יומן</span></div></div>
       <p class="hint">${ROSTER ? "כל מי שנמצא ב־4 קבוצות הבונקר, לפי מספר טלפון. מתעדכן לבד מהוואטסאפ. עודכן " + esc(ROSTER.updated.replace("T", " ")) + "." : "הרשימה עוד לא נבנתה."} "?" = מספר שהבוט לא זיהה: אשר את ההצעה 💡, בחר שם, או "+ שם חדש".</p></div>
       ${staff.length ? `<div class="card flush"><div class="lsec">סגל המשימה (${staff.length}) · לא נספרים כשומרים</div><ul class="list">${staff.map(prow).join("")}</ul></div>` : ""}
       <div class="card flush"><div class="lsec">שומרים (${guards.length})</div><ul class="list">
@@ -2841,7 +2843,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "362ff827e905";
+  const BUILD = "1ffe6bf0fa02";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
