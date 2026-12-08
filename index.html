@@ -173,6 +173,15 @@ textarea{min-height:90px;resize:vertical}
 .kt button[aria-expanded="true"]{box-shadow:inset 0 0 0 1.5px var(--line)}.kt b{font-family:Rubik,Arial,sans-serif;font-size:22px;line-height:1.2}.kt b.r{color:var(--bad)}.kt span{font-size:12.5px;color:var(--muted);line-height:1.25}
 .kt.k4{grid-template-columns:repeat(4,1fr);gap:6px}.kt.k4 b{font-size:20px}.kt.k4 span{font-size:11.5px}
 .kt .tdl{font-style:normal;font-size:11px;color:var(--faint);display:flex;align-items:center;gap:4px;margin-top:3px}.kt .tdl svg{display:block}
+/* 8.12: process map on top of שיבוץ */
+.fl{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
+.fl::before{content:"";position:absolute;top:14px;inset-inline:8%;height:2px;background:var(--line)}
+.fl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.fl i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--card);border:2px solid var(--line);color:var(--muted);z-index:1}
+.fl span{font-size:12px;color:var(--muted)}
+.fl li.dn i{background:var(--acc);border-color:var(--acc);color:var(--card)}.fl li.dn span{color:var(--ink)}
+.fl li.cu i{background:var(--swap);border-color:var(--swap);color:#fff;box-shadow:0 0 0 4px var(--swapbg)}.fl li.cu span{color:var(--ink);font-weight:700}
+.fnext{margin:0;font-size:14px;background:var(--swapbg);border-radius:10px;padding:8px 10px}
 /* 8.12: locked week = quiet board (Nitzan approved "לוח נקי v2") */
 .lockbar{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.lockbar>span{font-size:22px}.lockbar b{display:block;font-size:15px}.lockbar small{color:var(--muted);font-size:12px}.lockbar .btn{margin-inline-start:auto;white-space:nowrap}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0}.kpis b{display:block;font-size:18px;font-weight:700}.kpis b.r{color:var(--bad)}.kpis small{font-size:11px;color:var(--muted)}
@@ -1954,6 +1963,7 @@ function viewAdmin(){
     const fTot = Object.values(WK).reduce((a, o) => a + fCap(o), 0);
     if (fOpen && !allFlo.includes(fOpen)) fOpen = "";
     const oo = fOpen ? (WK[fOpen] || {n: 0, days: []}) : null;
+    h += flowHTML(ws, core);
     h += `<div class="card"><div class="plhd"><h3>טיוטה לשבוע ${dm(W[0])}</h3><select id="apost" aria-label="עמדה">${(DIR.rotation || []).map(p => `<option${p === post ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
       <p class="hint" style="margin:0">${core.length} קבועים × 5 = ${28 - needed}. מתגברים: <b>${fTot}</b> מתוך <b>${Math.max(0, needed)}</b> שחסרות.</p>
       <p class="hint" style="margin:4px 0 8px">${Object.keys(WK).filter(n => fCap(WK[n])).length ? "מתגברים: " + Object.keys(WK).filter(n => fCap(WK[n])).map(n => `<b>${esc(shortName(n))}</b> (${(WK[n].days || []).map(d => "אבגדהוש"[d] + "׳").join(" ") || fCap(WK[n])})`).join(" · ") : "אין מתגברים לשבוע הזה."} נקבע בשומרים ← מתגברים לשבוע.</p>
@@ -2224,6 +2234,25 @@ function ruleSheet(n){
   sh.querySelector("#r_ok").onclick = () => { const ne = sh.querySelector("#r_ne").checked, mn = sh.querySelector("#r_mn").value, nt = sh.querySelector("#r_nt").value.trim();
     ADOC.personal[n] = Object.assign({}, R, {noEveAfterNight: ne, noonAfterNight: ne, maxN: mn === "" ? null : +mn, note: nt});
     if (!ne && mn === "" && !nt) delete ADOC.personal[n]; saveAdmin(); sh.remove(); viewAdmin(); };
+}
+// 8.12 (Nitzan): a small process map on top of שיבוץ, so every team lead sees where his week stands and what comes next
+function flowHTML(ws, core){
+  const k = iso(ws), now = new Date(), R = (ADOC.review || {})[k], live = R && !R.test && R.status !== "closed";
+  const nL = Object.keys(((ADOC.locks || {})[k]) || {}).length, hasDraft = !!((ADOC.drafts || {})[k]) || nL > 0 || !!live;
+  const official = iso(W0) === k || (DATA.next && DATA.next.week_start === k) || now >= ws;
+  const subN = core.filter(n => { const C = ((GDOCS[n] || {}).cons || {})[k]; return C && C.submitted && C.submitted >= (C.at || ""); }).length;
+  const op = openAt(ws), lk = lockAt(ws), when = d => `${"אבגדהוש"[d.getDay()]}׳ ${dm(d)} ${hhmm(d)}`;
+  const st = [
+    ["אילוצים", now >= op, now < op ? `נפתחים ${when(op)}` : `הגישו ${subN} מתוך ${core.length}. תזכורת: לשונית צוות`],
+    ["נעילה", now >= lk, `ננעלים ${when(lk)}. מי שלא הגיש: לפי השבוע הקודם שלו`],
+    ["טיוטה", hasDraft, `לחץ "בנה טיוטה" או "3 חלופות" למטה`],
+    ["בדיקה", !!live, `שלח לצוות לבדיקה (24 שעות), מתחת לטיוטה`],
+    ["פרסום", !!(live && R.status === "published"), live ? `ענו ${rvAnswers(Object.assign({ws: k}, R)).filter(x => x.a).length}. תקן לפי ההערות ופרסם` : ""],
+    ["רשמי", official, `מחכים לסידור הרשמי של נתן. החלפות: בקבוצת החלפת משמרת`]];
+  const cur = st.findIndex(x => !x[1]);
+  return `<div class="card flow"><div class="row"><h3>שבוע ${dm(ws)}: איפה אנחנו</h3>${cur < 0 ? `<span class="pill ok">✓ הושלם</span>` : `<span class="pill sw">שלב ${cur + 1} מתוך 6</span>`}</div>
+    <ol class="fl">${st.map((x, i) => `<li class="${x[1] ? "dn" : i === cur ? "cu" : ""}"><i>${x[1] ? "✓" : i + 1}</i><span>${x[0]}</span></li>`).join("")}</ol>
+    ${cur >= 0 ? `<p class="fnext"><b>עכשיו:</b> ${esc(st[cur][2])}</p>` : ""}</div>`;
 }
 let boardEdit = {};
 function boardHTML(d, ws, cellCls, team){
@@ -2696,7 +2725,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "afc898c86f0a";
+  const BUILD = "9d8681e2b847";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
