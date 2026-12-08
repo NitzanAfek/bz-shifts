@@ -60,6 +60,7 @@ html.ui-film .tabs button{font-size:12px;padding:7px 2px 9px;gap:3px}
 html.ui-film .tabs svg{width:50px;height:28px;padding:3px 14px;border-radius:14px;box-sizing:border-box}
 html.ui-film .tabs button[aria-selected="true"]{color:var(--acc);font-weight:700}
 html.ui-film .tabs button[aria-selected="true"] svg{background:var(--accbg)}
+.seg.uiseg{flex-wrap:wrap;gap:4px}.seg.uiseg button{flex:1 0 30%}
 .nextq{display:none}html.ui-quiet .nextq{display:flex}html.ui-pilot .nextq{display:none}
 .cand{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}.cand small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
 .card.nxt{background:var(--accbg)}.card.pof{box-shadow:inset 0 0 0 1.5px var(--swap)}
@@ -445,8 +446,8 @@ const peopleW = () => [...new Set(WK_().P.flatMap(p => p.rows.flatMap(r => r[2].
 const postOfW = name => { for (const p of WK_().P) if (!p.missing && p.rows.slice(0,4).some(r => r[2].some(c => nameOf(c).split(", ").some(n => same(n, name))))) return p.name; return ""; };
 
 // ---------- state ----------
-(function(){ try { const q = new URLSearchParams(location.search).get("ui"); if (q === "quiet" || q === "classic" || q === "pilot" || q === "film") localStorage.setItem("bz_ui", JSON.stringify(q));
-  const u = JSON.parse(localStorage.getItem("bz_ui") || '""'); if (u === "quiet" || u === "pilot" || u === "film") document.documentElement.classList.add("ui-quiet"); if (u === "pilot" || u === "film") document.documentElement.classList.add("ui-pilot"); if (u === "film") document.documentElement.classList.add("ui-film"); } catch(e) {} })();
+(function(){ try { const q = new URLSearchParams(location.search).get("ui"); if (q === "quiet" || q === "classic" || q === "pilot" || q === "film" || q === "hybrid") localStorage.setItem("bz_ui", JSON.stringify(q));
+  const u = JSON.parse(localStorage.getItem("bz_ui") || '""'); if (u === "quiet" || u === "pilot" || u === "film" || u === "hybrid") document.documentElement.classList.add("ui-quiet"); if (u === "pilot" || u === "film") document.documentElement.classList.add("ui-pilot"); if (u === "film" || u === "hybrid") document.documentElement.classList.add("ui-film"); } catch(e) {} })();
 const PILOT = document.documentElement.classList.contains("ui-pilot");
 const store = { get(k,d){ try { const v = localStorage.getItem("bz_"+k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
                 set(k,v){ try { localStorage.setItem("bz_"+k, JSON.stringify(v)); } catch(e){} } };
@@ -1564,7 +1565,7 @@ function viewSettings(){
     ${FBC && !TOKEN && canVerify() && me ? `<button type="button" class="btn pri" id="st_verify">אמת אותי בוואטסאפ</button>` : ""}
 </div>`;
   h += pushCard();
-  { const u = store.get("ui", ""); h += `<div class="card"><h3>גרסת האפליקציה</h3><div class="seg">${[["classic", "קלאסית"], ["quiet", "שקטה"], ["pilot", "חדשה (פיילוט)"], ["film", "עיצוב חדש 🧪"]].map(([k, l]) => `<button type="button" data-ui="${k}" aria-selected="${(u || "classic") === k}">${l}</button>`).join("")}</div><p class="hint" style="margin:0">עיצוב חדש: כמו החדשה, בשפה העיצובית של סרטון ההדרכה (לבדיקה). החדשה: מסך "השבוע שלי", "לא אוכל להגיע" עם מחליפים, ותיבת "דורש החלטה" לראש הצוות.</p></div>`; }
+  { const u = store.get("ui", ""); h += `<div class="card"><h3>גרסת האפליקציה</h3><div class="seg uiseg">${[["classic", "קלאסית"], ["quiet", "שקטה"], ["pilot", "חדשה (פיילוט)"], ["film", "עיצוב חדש 🧪"], ["hybrid", "קלאסית בעיצוב חדש 🧪"]].map(([k, l]) => `<button type="button" data-ui="${k}" aria-selected="${(u || "classic") === k}">${l}</button>`).join("")}</div><p class="hint" style="margin:0">קלאסית בעיצוב חדש: הלשוניות של הקלאסית, בעיצוב של סרטון ההדרכה. עיצוב חדש: כמו החדשה, בשפה העיצובית של סרטון ההדרכה (לבדיקה). החדשה: מסך "השבוע שלי", "לא אוכל להגיע" עם מחליפים, ותיבת "דורש החלטה" לראש הצוות.</p></div>`; }
 
   if (ok) { const P = GDOC.prof = GDOC.prof || {};
     h += `<div class="card"><h3>יומן</h3>
@@ -2761,7 +2762,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "ba058238710b";
+  const BUILD = "3e6438212331";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
