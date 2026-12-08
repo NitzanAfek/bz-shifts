@@ -38,7 +38,7 @@ html.ui-film .seg button{border-radius:9px;font-size:14px;padding:8px 4px}
 html.ui-film .seg button[aria-selected="true"]{font-weight:700;box-shadow:0 1px 3px rgba(30,37,48,.18)}
 html.ui-film .btn{border-radius:12px;font-size:16px}
 html.ui-film .btn.sec{background:var(--card);color:var(--acc);border:0;box-shadow:inset 0 0 0 1.5px var(--line)}
-html.ui-film .pill{font-weight:700;background:var(--accbg);color:var(--acc)}
+html.ui-film .pill{font-weight:700}
 html.ui-film .pill.ok{background:var(--accbg);color:var(--acc)}
 html.ui-film .gst{border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;background:var(--soft)}
 html.ui-film .gst.ok{background:var(--accbg);color:var(--acc)}html.ui-film .gst.no{background:var(--swapbg);color:var(--swap)}html.ui-film .gst.mid{background:var(--soft);color:var(--swap)}
@@ -2761,7 +2761,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "4cf6ec3defc5";
+  const BUILD = "ba058238710b";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
