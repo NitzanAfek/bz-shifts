@@ -594,7 +594,7 @@ function viewWeek(){
     if (nx) { const hrs = Math.max(0, (nx.start - today) / 36e5);
       h += `<div class="nextq"><div><small>המשמרת הבאה שלך</small><b>${DAYN[nx.day]} ${dm(addDays(nx.base || W0, nx.day))} · ${SH[nx.s]} · ${esc(nx.post)}</b></div><em>${nx.start <= today ? "עכשיו" : hrs < 24 ? "בעוד " + Math.floor(hrs) + " ש׳" : "בעוד " + Math.round(hrs / 24) + " ימים"}</em></div>`; } }
   const wnote = cleanNote(isNext ? N.note : DATA.note);
-  if (wnote) h += `<details class="wnote"><summary>הערות לסידור השבוע</summary><p>${esc(wnote).replace(/ · /g, "<br>")}</p></details>`;
+  const wnoteH = wnote ? `<details class="wnote"><summary>הערות לסידור השבוע</summary><p>${esc(wnote).replace(/ · /g, "<br>")}</p></details>` : "";   // 8.12 (Nitzan): under the table
   const TP = teamPosts(P), myTeam = me && dirOf(me) && dirOf(me).team;
   if (rteam === null) rteam = myTeam && TP[myTeam] ? myTeam : "";
   if (rteam && !TP[rteam]) rteam = "";
@@ -605,7 +605,7 @@ function viewWeek(){
     for (let d = 0; d < 7; d++) for (const q of P) { if (q === TP[rteam] || q.missing) continue;
       for (let s_ = 0; s_ < 4; s_++) for (const n of nameOf(q.rows[s_][2][d]).split(", ")) if (n && tm.includes(canonN(n))) away.push(`${DAYN[d]} ${SH[s_]}: ${n} ב${q.name}`); }
     h += teamWeekHTML(TP[rteam], B, today) + (away.length ? `<div class="card"><b style="font-size:14px">משמרות של הצוות בעמדות אחרות</b><p class="hint" style="margin:0">${away.map(esc).join("<br>")}</p></div>` : "")
-      + `<p class="hint">משבצת צבועה = שינוי, לחיצה מראה מה השתנה.</p>`;
+      + `<p class="hint">משבצת מסומנת = שינוי, לחיצה מראה מה השתנה.</p>` + wnoteH;
     view.innerHTML = h;
     view.querySelectorAll("td[data-why]").forEach(td => td.onclick = () => toast(td.dataset.why));
     view.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { rteam = b.dataset.rt; store.set("rteam", rteam); viewWeek(); });
@@ -626,7 +626,7 @@ function viewWeek(){
     }
     h += `</tr>`;
   }
-  h += `</tbody></table></div><p class="hint">משבצת צבועה = שינוי מהסידור שפורסם. לחיצה עליה מראה מה השתנה.</p>`;
+  h += `</tbody></table></div><p class="hint">משבצת מסומנת = שינוי מהסידור שפורסם. לחיצה עליה מראה מה השתנה.</p>` + wnoteH;
   view.innerHTML = h;
   view.querySelectorAll("td[data-why]").forEach(td => td.onclick = () => toast(td.dataset.why));
   view.querySelectorAll(".days button").forEach(b => b.onclick = () => { day = +b.dataset.i; viewWeek(); });
@@ -2758,15 +2758,23 @@ function guardFlow(){
     ["ציון", "", rated || pub, `הטיוטה מחכה לציון שלך${rv && rv.due ? " עד " + DAYN[new Date(rv.due).getDay()] + " " + hhmm(new Date(rv.due)) : ""}`, "rate"],
     ["פורסם", "", pub, `ראש הצוות מתקן לפי ההערות ומפרסם`, ""],
     ["מתחיל", D(ws), now >= ws, `הסידור פורסם. השבוע מתחיל ${when(ws).replace(/ ב־.*/, "")}`, "week"]];
-  let cur = st.findIndex(x => !x[2]); if (cur < 0) cur = 6;
-  const nx = addDays(ws, 7), tail = cur === 6 ? ` · אילוצים ל־${dm(nx)} נפתחים ${when(openAt(nx))}` : "";
-  return `<div class="card gflow" data-go="${st[cur][4]}"><div class="ghd"><h3>השבוע של ${dm(ws)}</h3><span class="pill sw">שלב ${cur + 1} מתוך 7</span></div>
-    <ol class="flmap">${st.map((x, i) => `<li class="${x[2] && i !== cur ? "dn" : i === cur ? "cu" : ""}"><i>${x[2] && i !== cur ? "✓" : i + 1}</i><span>${x[0]}</span><small>${x[1] === "✓" ? "" : x[1]}</small></li>`).join("")}</ol>
+  const team = (dirOf(me) || {}).team || "", lead = team && team !== "ניצן" ? ((DIR.people.find(x => x.team === team && (x.lead || x.type === "lead") && !x.left) || {}).n || "") : "";
+  if (team && team !== "ניצן") {   // 8.12 (Nitzan): their lead builds the roster outside the app; push the app submission instead
+    st[1][3] = `הגש את האילוצים כאן באפליקציה עד ${when(lk)} (${left(lk)})${lead && !same(lead, me) ? `. ${lead} יקבל עדכון שהגשת` : ""}`;
+    st[2][3] = `הוגש ✓${lead && !same(lead, me) ? ` ו${lead} עודכן` : ""}. אפשר עוד לשנות עד ${when(lk)}`;
+    st.splice(3, 3, ["רשמי", "", !!(DATA.next && DATA.next.week_start === k), `${lead || "ראש הצוות"} בונה את הסידור. הסידור הרשמי יופיע כאן ובהתראה`, ""]);
+  }
+  const N_ = st.length; let cur = st.findIndex(x => !x[2]); if (cur < 0) cur = N_ - 1;
+  const nx = addDays(ws, 7), tail = cur === N_ - 1 ? ` · אילוצים ל־${dm(nx)} נפתחים ${when(openAt(nx))}` : "";
+  return `<div class="card gflow" data-go="${st[cur][4]}"><div class="ghd"><h3>השבוע של ${dm(ws)}</h3><span class="pill sw">שלב ${cur + 1} מתוך ${N_}</span></div>
+    <ol class="flmap" style="grid-template-columns:repeat(${N_},minmax(0,1fr))">${st.map((x, i) => `<li class="${x[2] && i !== cur ? "dn" : i === cur ? "cu" : ""}"><i>${x[2] && i !== cur ? "✓" : i + 1}</i><span>${x[0]}</span><small>${x[1] === "✓" ? "" : x[1]}</small></li>`).join("")}</ol>
     <p class="fnext">עכשיו: ${esc(st[cur][3] + tail)}</p></div>`;
 }
 // 8.12 (Nitzan): ask on the main screen, not only in settings, for notifications and calendar sync
 function setupNudge(){
-  if (!(TOKEN && GDOC) || Date.now() < +store.get("setupLater", 0)) return "";
+  if (Date.now() < +store.get("setupLater", 0)) return "";
+  if (!TOKEN && FBC && me && canVerify()) return `<div class="card setup"><h3>להגיש אילוצים מהטלפון</h3><p class="hint" style="margin:0">אימות קצר בוואטסאפ, פעם אחת. אחריו מגישים אילוצים כאן, ראש הצוות מקבל עדכון שהגשת, ומקבלים התראות על הסידור.</p><div class="row2"><button type="button" class="btn pri" id="nu_ver">אמת אותי בוואטסאפ</button></div><button type="button" class="later" id="nu_later">אחר כך</button></div>`;
+  if (!(TOKEN && GDOC)) return "";
   const pushOn = (GDOC.push || []).some(x => x.endpoint === store.get("pushEp", ""));
   const canPush = DATA.vapid && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const iosOut = ENV.ios && !ENV.standalone, calOn = !!((GDOC.prof || {}).calSub);
@@ -2783,6 +2791,7 @@ function topCards(){
   const q = id => box.querySelector("#" + id);
   if (q("nu_push")) q("nu_push").onclick = async () => { await enablePush(); render(); };
   if (q("nu_inst")) q("nu_inst").onclick = installBot;
+  if (q("nu_ver")) q("nu_ver").onclick = () => verifySheet(canonN(me));
   if (q("nu_cal")) q("nu_cal").onclick = subscribeCal;
   if (q("nu_later")) q("nu_later").onclick = () => { store.set("setupLater", Date.now() + 3 * 86400000); render(); };
   const g = box.querySelector(".gflow"); if (g) g.onclick = () => { const t = g.dataset.go; if (!t) return;
@@ -2825,7 +2834,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "413b61ef7e4e";
+  const BUILD = "a3b858b36b68";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
