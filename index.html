@@ -59,6 +59,10 @@ html.ui-film .tg.st2,html.ui-film .brush button[aria-checked="true"].st2{backgro
 html.ui-film .tg.st3,html.ui-film .brush button[aria-checked="true"].st3{background:var(--bad);color:#fff;box-shadow:none}
 html.ui-film .kp .tg.st1,html.ui-film .rvsum .tg.st1{background:var(--goodbg);color:var(--good)}html.ui-film .kp .tg.st2,html.ui-film .rvsum .tg.st2{background:var(--swapbg);color:var(--swap);box-shadow:none}html.ui-film .kp .tg.st3,html.ui-film .rvsum .tg.st3{background:var(--badbg);color:var(--bad)}
 html.ui-film .legend2 .st1{color:var(--good)}html.ui-film .legend2 .st2{color:var(--swap)}
+html.ui-film table.rost td.sw,html.ui-film table.rost td.nt,html.ui-film table.rost td.lv{background:none!important;box-shadow:none!important}
+html.ui-film table.rost td.sw::after,html.ui-film table.rost td.nt::after,html.ui-film table.rost td.lv::after{content:none!important}
+html.ui-film table.rost td.sw .n::before,html.ui-film table.rost td.nt .n::before,html.ui-film table.rost td.lv .n::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:4px;vertical-align:2px;background:var(--swap)}
+html.ui-film table.rost td.nt .n::before{background:var(--note)}html.ui-film table.rost td.lv .n::before{background:var(--live)}
 html.ui-film .fnext{background:none;padding:0;font-weight:700}
 html.ui-film .tabs{border-top:0;box-shadow:0 -1px 0 var(--line)}
 html.ui-film .tabs button{font-size:12px;padding:7px 2px 9px;gap:3px}
@@ -2767,7 +2771,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "1620cde96577";
+  const BUILD = "a656d32eb6f4";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
