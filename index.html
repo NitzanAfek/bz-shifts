@@ -174,11 +174,11 @@ textarea{min-height:90px;resize:vertical}
 .kt.k4{grid-template-columns:repeat(4,1fr);gap:6px}.kt.k4 b{font-size:20px}.kt.k4 span{font-size:11.5px}
 .kt .tdl{font-style:normal;font-size:11px;color:var(--faint);display:flex;align-items:center;gap:4px;margin-top:3px}.kt .tdl svg{display:block}
 /* 8.12: process map on top of שיבוץ */
-.fl{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
+.fl{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
 .fl::before{content:"";position:absolute;top:14px;inset-inline:8%;height:2px;background:var(--line)}
 .fl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .fl i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--card);border:2px solid var(--line);color:var(--muted);z-index:1}
-.fl span{font-size:12px;color:var(--muted)}
+.fl span{font-size:11px;color:var(--muted);white-space:nowrap}
 .fl li.dn i{background:var(--acc);border-color:var(--acc);color:var(--card)}.fl li.dn span{color:var(--ink)}
 .fl li.cu i{background:var(--swap);border-color:var(--swap);color:#fff;box-shadow:0 0 0 4px var(--swapbg)}.fl li.cu span{color:var(--ink);font-weight:700}
 .fnext{margin:0;font-size:14px;background:var(--swapbg);border-radius:10px;padding:8px 10px}
@@ -2242,7 +2242,11 @@ function flowHTML(ws, core){
   const official = iso(W0) === k || (DATA.next && DATA.next.week_start === k) || now >= ws;
   const subN = core.filter(n => { const C = ((GDOCS[n] || {}).cons || {})[k]; return C && C.submitted && C.submitted >= (C.at || ""); }).length;
   const op = openAt(ws), lk = lockAt(ws), when = d => `${"אבגדהוש"[d.getDay()]}׳ ${dm(d)} ${hhmm(d)}`;
+  // done only when floaters were really split for this week (not the default caps)
+  const FPw = ADOC.owner ? Object.values(((ADOC.floatPlan || {})[k]) || {}).filter(o => Object.values(fpMap(o)).includes(TEAM_LABEL)) : Object.values(((ADOC.floatPlanMine || {})[k]) || {});
+  const fl = FPw.filter(Boolean), need = 28 - core.length * 5;
   const st = [
+    ["מתגברים", fl.length > 0 || need <= 0, ADOC.owner ? `שבץ מתגברים לשבוע: לשונית צוותים ← מתגברים לשבוע (חסרות ${Math.max(0, need)} משמרות)` : `ניצן משבץ מתגברים לצוות (חסרות ${Math.max(0, need)} משמרות)`],
     ["אילוצים", now >= op, now < op ? `נפתחים ${when(op)}` : `הגישו ${subN} מתוך ${core.length}. תזכורת: לשונית צוות`],
     ["נעילה", now >= lk, `ננעלים ${when(lk)}. מי שלא הגיש: לפי השבוע הקודם שלו`],
     ["טיוטה", hasDraft, `לחץ "בנה טיוטה" או "3 חלופות" למטה`],
@@ -2250,7 +2254,7 @@ function flowHTML(ws, core){
     ["פרסום", !!(live && R.status === "published"), live ? `ענו ${rvAnswers(Object.assign({ws: k}, R)).filter(x => x.a).length}. תקן לפי ההערות ופרסם` : ""],
     ["רשמי", official, `מחכים לסידור הרשמי של נתן. החלפות: בקבוצת החלפת משמרת`]];
   const cur = st.findIndex(x => !x[1]);
-  return `<div class="card flow"><div class="row"><h3>שבוע ${dm(ws)}: איפה אנחנו</h3>${cur < 0 ? `<span class="pill ok">✓ הושלם</span>` : `<span class="pill sw">שלב ${cur + 1} מתוך 6</span>`}</div>
+  return `<div class="card flow"><div class="row"><h3>שבוע ${dm(ws)}: איפה אנחנו</h3>${cur < 0 ? `<span class="pill ok">✓ הושלם</span>` : `<span class="pill sw">שלב ${cur + 1} מתוך ${st.length}</span>`}</div>
     <ol class="fl">${st.map((x, i) => `<li class="${x[1] ? "dn" : i === cur ? "cu" : ""}"><i>${x[1] ? "✓" : i + 1}</i><span>${x[0]}</span></li>`).join("")}</ol>
     ${cur >= 0 ? `<p class="fnext"><b>עכשיו:</b> ${esc(st[cur][2])}</p>` : ""}</div>`;
 }
@@ -2725,7 +2729,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "9d8681e2b847";
+  const BUILD = "5ba42f6ddeff";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
