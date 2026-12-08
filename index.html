@@ -362,7 +362,7 @@ td[data-why]{cursor:pointer}
 .legend2{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
 .legend2 .st1{color:var(--good);font-weight:700}.legend2 .st2{color:var(--swap);font-weight:700}.legend2 .st3{color:var(--bad);font-weight:700}
 .stats.s4{grid-template-columns:repeat(4,1fr)}.stats.s4 b{font-size:20px}.stats.s5{grid-template-columns:repeat(5,1fr);gap:6px}.stats.s5 b{font-size:19px}.stats.s5 span{font-size:11.5px}
-.tags i{white-space:nowrap}.list .s span.tags{display:flex;flex-wrap:wrap;gap:4px}.list li.prow{display:block}.list li.prow .ga{display:inline-block;border:0;background:none;padding:2px 0;margin-top:6px;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.tags i{white-space:nowrap}.urow{display:grid;grid-template-columns:70px auto 1fr;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.urow.uhd{border-top:0;padding:0 0 2px}.urow small{font-size:12px;color:var(--muted);line-height:1.35}.urow small b{color:var(--ink,inherit)}.ud{display:grid;grid-template-columns:repeat(7,16px);gap:3px}.ud i{display:block;width:16px;height:16px;border-radius:4px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}.ud i.on{background:var(--acc);box-shadow:none}.ud em{font-style:normal;font-size:11px;color:var(--muted);text-align:center}.list .s span.tags{display:flex;flex-wrap:wrap;gap:4px}.list li.prow{display:block}.list li.prow .ga{display:inline-block;border:0;background:none;padding:2px 0;margin-top:6px;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 td.bad{background:var(--badbg)}td small,th small{display:block}
 p.fl{margin:0;font-size:15px;line-height:1.6}p.fl .hi{color:var(--bad);font-weight:700}p.fl .lo{color:var(--good);font-weight:700}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tags i{font-style:normal;font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
@@ -1151,7 +1151,10 @@ async function loadGuard(){
     if (GDOC && GDOC.adminKey && store.get("a", "") !== GDOC.adminKey) { store.set("a", GDOC.adminKey); location.reload(); return; }
     // usage (Nitzan, 21.11): when a registered guard last opened the app, at most one write an hour
     const hs = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;   // 8.12: opened from the home screen icon
-    if (GDOC && ((!GDOC.seen || Date.now() - Date.parse(GDOC.seen) > 3600e3) || (hs && !GDOC.home))) { GDOC.seen = new Date().toISOString(); GDOC.opens = (GDOC.opens || 0) + 1; if (hs && !GDOC.home) GDOC.home = GDOC.seen; saveGuard(); }
+    const hourly = GDOC && (!GDOC.seen || Date.now() - Date.parse(GDOC.seen) > 3600e3);
+    if (GDOC && (hourly || (hs && !GDOC.home))) { GDOC.seen = new Date().toISOString(); GDOC.opens = (GDOC.opens || 0) + 1; if (hs && !GDOC.home) GDOC.home = GDOC.seen;
+      if (hourly) { const A = GDOC.act = GDOC.act || {}, td = iso(new Date()), old = iso(new Date(Date.now() - 35 * 864e5)); A[td] = (A[td] || 0) + 1; for (const k of Object.keys(A)) if (k < old) delete A[k]; }   // 8.12: visits per day, last 35 days
+      saveGuard(); }
   } catch(e) { gState = "error"; }
   render();
 }
@@ -1829,6 +1832,25 @@ function sparkSVG(vals, ok){
     ${P.map((p, i) => `<circle cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="4" fill="${ok(vs[i].v) ? "var(--ink)" : "var(--bad)"}"/>`).join("")}
     <text x="${W - 4}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${vs[0].k}</text><text x="4" y="${H - 1}" font-size="10" fill="var(--muted)">${vs[vs.length - 1].k}</text></svg>`;
 }
+// 8.12 (Nitzan): who uses the app. A visit = opening the app, counted at most once an hour (field act in the guard's own doc).
+function usageHTML(){
+  const R = (ROSTER && ROSTER.people) || {}, HID = (ADOC && ADOC.hiddenPhones) || {}, got = new Set(), rows = [];
+  const all = Object.entries(R).filter(([k, p]) => !p.left && !HID[k] && p.name);
+  for (const [, p] of all) if (p.app && !got.has(p.name)) { got.add(p.name); rows.push(p); }
+  if (!rows.length) return "";
+  const D7 = [...Array(7)].map((_, i) => iso(new Date(Date.now() - (6 - i) * 864e5))), td = D7[6];
+  const actOf = p => { const A = {...(p.act || {})}; if (p.seen) { const s = iso(new Date(p.seen)); A[s] = Math.max(A[s] || 0, 1); } return A; };
+  const U = rows.map(p => { const A = actOf(p), d7 = D7.filter(d => A[d]).length, v7 = D7.reduce((s, d) => s + (A[d] || 0), 0); return {p, A, d7, v7}; })
+    .sort((a, b) => b.d7 - a.d7 || b.v7 - a.v7 || (b.p.seen || "").localeCompare(a.p.seen || ""));
+  const act7 = U.filter(u => u.d7), today = U.filter(u => u.A[td]).length, avg = act7.length ? (act7.reduce((s, u) => s + u.d7, 0) / act7.length).toFixed(1) : "0";
+  const notReg = new Set(all.filter(([, p]) => !p.app && !got.has(p.name)).map(([, p]) => p.name)).size;
+  const last = s => { if (!s) return "לא נכנס"; const d = new Date(s), k = Math.round((Date.parse(td) - Date.parse(iso(d))) / 864e5); return k <= 0 ? "היום " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : k === 1 ? "אתמול" : k < 7 ? "לפני " + k + " ימים" : d.getDate() + "." + (d.getMonth() + 1); };
+  return `<div class="sech"><h2>שימוש באפליקציה</h2><span>7 ימים אחרונים</span></div>
+  <div class="card"><div class="stats s4"><div><b>${today}</b><span>נכנסו היום</span></div><div><b>${act7.length}/${rows.length}</b><span>נכנסו השבוע</span></div><div><b>${avg}</b><span>ימים בשבוע, בממוצע</span></div><div><b>${notReg}</b><span>עוד לא נרשמו</span></div></div>
+    <p class="hint" style="margin:8px 0 0">כניסה = פתיחה של האפליקציה, לכל היותר אחת בשעה. "ימים בשבוע" = בכמה מ־7 הימים האחרונים נכנס, בממוצע על מי שנכנס. ספירת הכניסות לפי יום התחילה ב־8.12; לפני כן ידוע רק מתי נכנס לאחרונה.</p></div>
+  <div class="card"><div class="urow uhd"><b></b><span class="ud">${D7.map(d => `<em>${"אבגדהוש"[new Date(d + "T12:00").getDay()]}</em>`).join("")}</span><small></small></div>
+    ${U.map(u => `<div class="urow"><b>${esc(shortName(u.p.name))}</b><span class="ud">${D7.map(d => `<i class="${u.A[d] ? "on" : ""}"></i>`).join("")}</span><small>${u.d7 ? `<b>${u.d7}</b> ימים · ${u.v7} כניסות` : "לא נכנס השבוע"}<br>${last(u.p.seen)}</small></div>`).join("")}</div>`;
+}
 function metricsHTML(){
   const H = HEALTH; if (!H) return `<div class="card"><p class="hint">טוען מדדים…</p></div>`;
   const days = (H.days || []).slice(-14), Q = (H.quality && H.quality.weeks) || [], S = (H.quality && H.quality.spread) || {}, nw = H.now || {};
@@ -1962,7 +1984,7 @@ function viewAdmin(){
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
 
   } else if (aTab === "kpi") {   // 8.12 (Nitzan): the metrics get their own tab
-    loadHealth().then(ch => { if (ch && aTab === "kpi") viewAdmin(); }); h += metricsHTML();
+    loadHealth().then(ch => { if (ch && aTab === "kpi") viewAdmin(); }); h += metricsHTML() + usageHTML();
   } else if (aTab === "pool" || aTab === "teams") {   // 8.12 (Nitzan): צוותים = teams + floaters, שומרים = people and numbers
     // the guard pool by phone: everyone in the 4 bunker WhatsApp groups, kept up to date by the bot
     const R = (ROSTER && ROSTER.people) || {}, rows = Object.entries(R);
@@ -2843,7 +2865,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "fdf498babfa7";
+  const BUILD = "7d5323726354";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
