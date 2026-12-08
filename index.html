@@ -631,7 +631,7 @@ function viewMine(){
     const pw = planWeeks()[0], rw = addDays(pw, -7), ru = GDOC.reopen && GDOC.reopen[iso(rw)] ? new Date(GDOC.reopen[iso(rw)]) : null, rr = !consOpen(pw) && ru && ru > new Date();
     const ws = rr ? rw : pw, c = (GDOC.cons || {})[iso(ws)], lk = rr ? ru : lockAt(ws), op = openAt(ws);
     h += `<div class="card"><h3>אילוצים לשבוע ${dm(ws)}</h3>${!rr && !consOpen(ws) ? `<p class="hint">נפתחים ב${DAYN[op.getDay()]} ${dm(op)} ב־20:00, אחרי פרסום הסידור הנוכחי. ננעלים ב${DAYN[lk.getDay()]} ${dm(lk)} ב־20:00.</p>` : c && c.at ? `<span class="pill ok">✓ הגשת. אפשר לשנות עד ${DAYN[lk.getDay()]} ${dm(lk)} ב־20:00</span>`
-      : `<p class="hint">עוד לא עדכנת. ננעל ב${DAYN[lk.getDay()]} ${dm(lk)} ב־20:00. בלי עדכון משבצים לפי התבנית שלך.</p><button type="button" class="btn pri" id="gocons">לעדכון אילוצים</button>`}</div>`;
+      : `<p class="hint">עוד לא עדכנת. ננעל ב${DAYN[lk.getDay()]} ${dm(lk)} ב־20:00. בלי עדכון משבצים לפי השבוע הקודם שהגשת.</p><button type="button" class="btn pri" id="gocons">לעדכון אילוצים</button>`}</div>`;
   } else if (FBC && canVerify()) h += `<p class="hint">כדי לשמור אילוצים ולקבל התראות: ⚙ הגדרות ← אמת אותי בוואטסאפ.</p>`;
   // 5. what is ahead (past shifts are gone)
   if (list.length) {
@@ -1183,14 +1183,14 @@ function consSource(g, key){
   if (wk && Object.keys(wk.cells || {}).length) return {cells: wk.cells, src: "week"};
   const pv = prevWeekCells(g, key), tp = g && g.tpl && Object.keys(g.tpl.cells || {}).length ? g.tpl : null;
   const pvAt = pv ? ((g.cons[pv.key] || {}).at || pv.key) : "";
-  if (tp && (!pv || (tp.at || "") > pvAt)) return {cells: tp.cells, src: "tpl", at: tp.at};
+  // 8.12 (Nitzan): the fixed template is retired. No week = the last week he filled
   if (pv) return {cells: pv.cells, src: "prev", key: pv.key};
   return {cells: {}, src: "none"};
 }
 function viewCons(){
   if (!me) { view.innerHTML = `<div class="card"><h2>אילוצים</h2><p class="hint">קודם בחר את השם שלך.</p><button type="button" class="btn pri" id="setme">בחירת שם</button></div>`; document.getElementById("setme").onclick = pickMe; return; }
   if (!FBC || !TOKEN) { viewConsLegacy();
-    if (canVerify()) { const c = document.createElement("div"); c.className = "card"; c.innerHTML = `<h3>לשמור אילוצים באפליקציה</h3><p class="hint">אימות חד פעמי בוואטסאפ, ואז האילוצים, התבנית השבועית וההתראות נשמרים אצלך.</p><button type="button" class="btn pri">אמת אותי בוואטסאפ</button>`;
+    if (canVerify()) { const c = document.createElement("div"); c.className = "card"; c.innerHTML = `<h3>לשמור אילוצים באפליקציה</h3><p class="hint">אימות חד פעמי בוואטסאפ, ואז האילוצים וההתראות נשמרים אצלך.</p><button type="button" class="btn pri">אמת אותי בוואטסאפ</button>`;
       c.querySelector("button").onclick = () => verifySheet(me); view.prepend(c); }
     return; }
   if (gState === "idle" || gState === "loading") { view.innerHTML = `<div class="card"><p class="hint">טוען את האילוצים שלך…</p></div>`; loadGuard(); return; }
@@ -1517,7 +1517,7 @@ function icsFor(list){
 }
 function viewSettings(){
   if (TOKEN && FBC && gState === "idle") loadGuard();
-  let h = `<div class="card"><h2>הגדרות</h2><p class="hint">כל מה שמגדירים פעם אחת. האילוצים והתבנית השבועית נמצאים בלשונית "אילוצים".</p></div>`;
+  let h = `<div class="card"><h2>הגדרות</h2><p class="hint">כל מה שמגדירים פעם אחת. האילוצים לשבוע הבא נמצאים בלשונית "אילוצים".</p></div>`;
   const ok = TOKEN && FBC && gState === "ok";
   h += `<div class="card"><h3>מי אני</h3><div class="opt"><div class="s"><b>${me ? esc(me) : "עוד לא נבחר"}</b><span>${ok ? (GDOC.verified ? "✓ אומת בוואטסאפ" : "✓ מחובר אישית") : "לא מאומת: האפליקציה לא שומרת אילוצים ולא שולחת התראות"}</span></div><button type="button" class="cal" id="st_name">${me ? "שנה" : "בחר"}</button></div>
     ${FBC && !TOKEN && canVerify() && me ? `<button type="button" class="btn pri" id="st_verify">אמת אותי בוואטסאפ</button>` : ""}
@@ -1863,7 +1863,7 @@ function viewAdmin(){
     const row = (n, kind) => { const g = GDOCS[n] || {}, ws = iso(W[0]);
       const st = [(g.push || []).length ? "🔔" : "", g.verified ? "✓ אומת" : "", g.tpl && Object.keys(g.tpl.cells || {}).length ? "✓ תבנית" : "", g.cons && g.cons[ws] && g.cons[ws].at ? "✓ אילוצים " + dm(W[0]) : ""].filter(Boolean);
       const lbl = ks => ks.map(k => k.endsWith("-all") ? "כל " + DAYN[k.split("-")[0]] : DAYN[k.split("-")[0]] + " " + SH[k.split("-")[1]]).join(", ");
-      const pend = g.tpl ? blockSplit(g.tpl.cells || {}, g.tplOk, false).pend : [];
+      const pend = [];   // 8.12: no fixed template any more
       const wpend = W.map(w => { const c = g.cons && g.cons[iso(w)]; return c ? [w, blockSplit(c.cells, g.tplOk, (g.consOk || {})[iso(w)]).pend, c.reasons] : [w, [], ""]; }).filter(x => x[1].length);
       const lockedWk = aWeek === 0 && adminWeeks().length > 1, ru = g.reopen && g.reopen[ws] ? new Date(g.reopen[ws]) : null, isOpen = ru && ru > new Date();
       const reoBtn = lockedWk && g.token ? `<button class="cal${isOpen ? " on" : ""}" data-reopen="${esc(n)}">${isOpen ? "🔓 פתוח עד " + DAYN[ru.getDay()] + " · נעל" : "🔒 פתח אילוצים"}</button>` : "";
@@ -1878,7 +1878,7 @@ function viewAdmin(){
       const link = !sub && ph && ADOC.owner ? `<a class="ga" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(wtxt)}">📲 תזכורת</a>` : "";
       const R = (ADOC.personal || {})[n], rt = R ? [R.noEveAfterNight ? "אחרי לילה לא ערב" : "", R.maxN != null ? `עד ${R.maxN} לילות` : "", R.note || ""].filter(Boolean) : [];
       const notes = [
-        g.token && !sub && !filled ? (S.src === "prev" ? `אם לא יגיש: ישובץ לפי ${dm(new Date(S.key + "T00:00:00"))}` : S.src === "tpl" ? "אם לא יגיש: ישובץ לפי התבנית הקבועה" : "אם לא יגיש: זמין לכל משמרת") : "",
+        g.token && !sub && !filled ? (S.src === "prev" ? `אם לא יגיש: ישובץ לפי ${dm(new Date(S.key + "T00:00:00"))}` : "אם לא יגיש: זמין לכל משמרת") : "",
         C && C.late ? "✏️ עדכן אחרי הנעילה" : "",
         g.token && !g.verified ? "לא אימת טלפון" : "",
         rt.length ? "🌙 " + rt.map(esc).join(" · ") : "",
@@ -2144,7 +2144,7 @@ function guardSheet(n){
   sh.innerHTML = `<div class="card"><h2>${esc(n)}</h2>
     ${!g.token ? `<p class="hint">עוד לא מחובר לאפליקציה.</p>` : ""}
     <h3>אילוצים לשבוע ${dm(ws)}</h3>${c && c.at ? readGrid(c.cells || {}, ws) + (c.note ? `<p class="hint">💬 ${esc(c.note)}</p>` : "") + (c.reasons ? `<p class="hint">סיבה ליותר מ־3 חסימות: ${esc(c.reasons)}</p>` : "") : `<p class="hint">לא עדכן את השבוע. ישובץ לפי התבנית שלו.</p>`}
-    <h3>התבנית הקבועה</h3>${Object.keys(tpl).length ? readGrid(tpl, null) : `<p class="hint">לא מילא תבנית.</p>`}
+
     <p class="hint">לילות: ${P.nightPref === 1 ? "מעדיף לילות" : P.nightPref === -1 ? "כמה שפחות לילות" : "ניטרלי"}${P.maxN != null ? ` · עד ${P.maxN} בשבוע` : ""}${P.note ? `<br>💬 ${esc(P.note)}` : ""}</p>
     <div class="legend2"><span class="st1">↑ מעדיף</span><span class="st2">↓ מעדיף שלא</span><span class="st3">⛔ חסום</span><span>🌴 מבקש חופש</span></div>
     <button type="button" class="btn sec" id="gsx">סגור</button></div>`;
@@ -2592,7 +2592,7 @@ function viewHome(){
   // constraints: only when the window is open, one tap for "as usual"
   if (FBC && TOKEN && GDOC) { const pw = planWeeks()[0], c = (GDOC.cons || {})[iso(pw)], tpl = (GDOC.tpl || {}).cells || {};
     if (consOpen(pw)) h += `<div class="card"><div class="row"><b>אילוצים לשבוע ${dm(pw)}</b>${c && c.at ? `<span class="pill ok">✓ הוגש</span>` : `<span class="pill sw">עד ${DAYN[lockAt(pw).getDay()]} 20:00</span>`}</div>
-      ${c && c.at ? `<p class="hint" style="margin:0">אפשר לשנות עד הנעילה.</p>` : Object.keys(tpl).length ? `<p class="hint" style="margin:0">אין שינוי מהתבנית הקבועה שלך? לחיצה אחת וזה מוגש.</p><div class="actions"><button type="button" class="btn pri" id="asusual">כמו תמיד</button><button type="button" class="btn sec" data-t2="cons">יש שינוי</button></div>` : `<p class="hint" style="margin:0">עוד אין לך תבנית קבועה. ממלאים פעם אחת, ומאז כל שבוע זה לחיצה.</p><div class="actions"><button type="button" class="btn pri" data-t2="cons">למלא תבנית</button></div>`}</div>`; }
+      ${c && c.at ? `<p class="hint" style="margin:0">אפשר לשנות עד הנעילה.</p>` : `<p class="hint" style="margin:0">עוד לא הגשת. בלי הגשה משבצים לפי השבוע הקודם שהגשת.</p><div class="actions"><button type="button" class="btn pri" data-t2="cons">למלא אילוצים</button></div>`}</div>`; }
   view.innerHTML = h;
   view.querySelectorAll("[data-cant]").forEach(b => b.onclick = () => cantSheetP(list[+b.dataset.cant]));
   view.querySelectorAll("[data-claim]").forEach(b => b.onclick = () => { GDOC.claims = GDOC.claims || {}; GDOC.claims[b.dataset.claim] = new Date().toISOString(); saveGuard(); setTimeout(pingSwaps, 1500); toast("נשלח. הבוט בודק שזה מתאים לכללים"); viewHome(); });
@@ -2696,7 +2696,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "e0672d40ff83";
+  const BUILD = "afc898c86f0a";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
