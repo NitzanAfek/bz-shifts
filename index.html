@@ -996,7 +996,7 @@ function ledgerOf(n){
     // 8.12: 3 days off that happened after publishing (a lead moved his shift) count once confirmed, in chat or with a tap
     const ok = x.offFix != null ? x.offFix >= 3 : OF[canonN(n) + "|" + w] === true && x.offAct >= 3;
     if (x.off >= 3 || ok) { t.three++; t.last3 = i; if (x.off < 3) t.real.push(w); }
-    else if (x.offAct >= 3 && OF[canonN(n) + "|" + w] == null) t.ask.push(w); });
+    else if (x.offAct >= 3 && x.offAct - x.off === 1 && i >= LED.weeks.length - 5 && OF[canonN(n) + "|" + w] == null) t.ask.push(w); });   // one lost day, last 4 weeks: bigger gaps were report noise (8.12 check)
   return t;
 }
 // Shabbat history (Eliran, 22.11): "every roster I put all the old ones side by side and saw who did Shabbat when".
@@ -2526,7 +2526,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "3f3d249da22c";
+  const BUILD = "d6abb4a4101d";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
