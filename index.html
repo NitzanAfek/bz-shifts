@@ -171,6 +171,7 @@ textarea{min-height:90px;resize:vertical}
 /* 8.12: metrics tab in the scheduler's quiet tile language + a small trend */
 .kt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.kt button{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:10px;padding:10px 4px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px}
 .kt button[aria-expanded="true"]{box-shadow:inset 0 0 0 1.5px var(--line)}.kt b{font-family:Rubik,Arial,sans-serif;font-size:22px;line-height:1.2}.kt b.r{color:var(--bad)}.kt span{font-size:12.5px;color:var(--muted);line-height:1.25}
+.kt.k4{grid-template-columns:repeat(4,1fr);gap:6px}.kt.k4 b{font-size:20px}.kt.k4 span{font-size:11.5px}
 .kt .tdl{font-style:normal;font-size:11px;color:var(--faint);display:flex;align-items:center;gap:4px;margin-top:3px}.kt .tdl svg{display:block}
 /* 8.12: locked week = quiet board (Nitzan approved "לוח נקי v2") */
 .lockbar{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.lockbar>span{font-size:22px}.lockbar b{display:block;font-size:15px}.lockbar small{color:var(--muted);font-size:12px}.lockbar .btn{margin-inline-start:auto;white-space:nowrap}
@@ -1776,7 +1777,7 @@ function metricsHTML(){
   const today = days[days.length - 1] || {}, prevD = days[days.length - 2] || {};
   const cb = lastOf(w => w.cons && w.cons.b), cn = lastOf(w => w.cons && w.cons.n), ag = lastOf(w => w.against);
   const satW = Q.slice().reverse().find(w => w.draft_score != null || w.satisfaction != null), sat = satW ? {v: satW.draft_score ?? satW.satisfaction, w: dk(satW.week)} : null,
-    satN = satW ? {v: satW.draft_score != null ? satW.draft_votes : satW.votes} : null;
+    satN = satW ? {v: satW.draft_score != null ? satW.draft_votes : satW.votes, a: satW.draft_score != null ? satW.draft_answers : null} : null;
   const sp = [S.nt, S.sat, S.off].filter(v => v != null);
   const T = [
     {k: "wa", ic: "🔌", t: "הבוט עובד?", v: today.uptime != null ? today.uptime + "%" : "·", sub: "זמן מחובר היום · יעד 99%", ok: today.uptime >= 99,
@@ -1791,7 +1792,7 @@ function metricsHTML(){
      rows: [["מנוחה פחות מ־8 שעות", "0", W(w => w.rest_lt8), v => v === 0, ""], ["משבצות ריקות", "0", W(w => w.empty), v => v === 0, ""]]}];
   // what to fix, from the latest values that miss their target
   const todo = [];
-  const lw = Q[Q.length - 1] || {};
+  const lw = Q.filter(w => !w.draft_only).slice(-1)[0] || {};
   if (cb && cb.v < 100) todo.push(`${ag ? ag.v.b : "חלק מה"} משמרות שובצו על חסימה (שבוע ${cb.w}).`);
   if (cn && cn.v < 85) todo.push(`רק ${cn.v}% מה"מעדיף שלא" כובד (יעד 85%).`);
   if (lw.rest_lt8 > 0) todo.push(`${lw.rest_lt8} פעמים מנוחה של פחות מ־8 שעות בין משמרות.`);
@@ -1802,26 +1803,34 @@ function metricsHTML(){
   // 8.12 (Nitzan): same quiet tiles as the scheduler's KPI row; a low number turns red; a tiny trend under the label
   const ser = f => W(f), dd2 = days.map(d => ({k: dk(d.d), v: d.uptime})), do2 = days.map(d => ({k: dk(d.d), v: d.outages}));
   const satS = W(w => w.draft_score ?? w.satisfaction);
-  const K = [
+  const ACC = W(w => w.accuracy), accL = lastOf(w => w.accuracy);
+  const OPS = [
     {k: "wa", l: "זמן מחובר היום", v: today.uptime, u: "%", ok: v => v >= 99, s: dd2},
-    {k: "wa", l: "ניתוקים היום", v: today.outages, u: "", ok: v => v === 0, s: do2, low: true},
-    {k: "cons", l: "חסימות כובדו", v: cb && cb.v, u: "%", ok: v => v === 100, s: ser(w => w.cons && w.cons.b)},
-    {k: "cons", l: "\"מעדיף שלא\" כובדו", v: cn && cn.v, u: "%", ok: v => v >= 85, s: ser(w => w.cons && w.cons.n)},
-    {k: "sat", l: satN ? `ציון הצוות · ${satN.v} ענו` : "ציון הצוות", v: sat && sat.v, u: "", ok: v => v >= 4, s: satS},
-    {k: "fair", l: "פער לילות/שבתות", v: sp.length ? Math.max(...sp) : null, u: "", ok: v => v <= 2, s: null, sub: "ב־6 שבועות · יעד 2"}];
+    {k: "wa", l: "ניתוקים היום", v: today.outages, u: "", ok: v => v === 0, s: do2},
+    {k: "wa", l: "החלפות שנקלטו תוך 10 דק׳", v: accL && accL.v, u: "%", ok: v => v >= 99, s: ACC}];
+  const QUAL = [
+    {k: "cons", l: "חסימות כובדו", v: cb && cb.v, u: "%", ok: v => v === 100, s: W(w => w.cons && w.cons.b)},
+    {k: "cons", l: "\"מעדיף שלא\" כובדו", v: cn && cn.v, u: "%", ok: v => v >= 85, s: W(w => w.cons && w.cons.n)},
+    {k: "sat", l: satN ? `ציון הצוות · ${satN.v} ציונים` : "ציון הצוות", v: sat && sat.v, u: "", ok: v => v >= 4, s: satS, sub: sat ? `טיוטת ${sat.w}${satN && satN.a != null && satN.a > satN.v ? ` · ${satN.a} ענו` : ""}` : ""},
+    {k: "fair", l: "פער לילות/שבתות", v: sp.length ? Math.max(...sp) : null, u: "", ok: v => v <= 2, s: null, sub: "6 שבועות · יעד 2"}];
+  const K = [...OPS, ...QUAL];
   const mini = (vals, ok) => { const vs = (vals || []).filter(x => x.v != null).slice(-8); if (vs.length < 2) return "";
     const lo = Math.min(...vs.map(x => x.v)), hi = Math.max(...vs.map(x => x.v)), rg = (hi - lo) || 1, w = 44, h = 14;
     const P = vs.map((x, i) => [w - 2 - i * (w - 4) / (vs.length - 1), 2 + (h - 4) * (1 - (x.v - lo) / rg)]), L = P[P.length - 1];
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${P.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--faint)" stroke-width="1.2"/><circle cx="${L[0].toFixed(1)}" cy="${L[1].toFixed(1)}" r="2.2" fill="${ok(vs[vs.length - 1].v) ? "var(--ink)" : "var(--bad)"}"/></svg>`; };
   const delta = (vals, u) => { const vs = (vals || []).filter(x => x.v != null); if (vs.length < 2) return ""; const a = vs[vs.length - 1].v, b = vs[vs.length - 2].v, df = Math.round((a - b) * 10) / 10;
     return df === 0 ? "ללא שינוי" : `${df > 0 ? "↑" : "↓"} ${Math.abs(df)}${u}`; };
-  const okN = K.filter(x => x.v != null && x.ok(x.v)).length;
-  let h = `<div class="card"><div class="row"><h3>מדדים</h3><span class="pill ${nw.connected ? "ok" : "bad"}">הבוט ${nw.connected ? "מחובר" : "מנותק"}</span></div>
-    <p class="hint" style="margin:0">${okN} מתוך ${K.length} ביעד. מספר באדום = מתחת ליעד. לחיצה פותחת את הפירוט.</p>
-    <div class="kt">${K.map(x => { const has = x.v != null, bad = has && !x.ok(x.v), tr = x.s ? mini(x.s, x.ok) : "", dl = x.s ? delta(x.s, x.u) : "";
-      return `<button type="button" data-kt="${x.k}" aria-expanded="${kpiOpen === x.k}"><b class="${bad ? "r" : ""}">${has ? x.v + x.u : "·"}</b><span>${x.l}</span><i class="tdl">${tr}${dl || x.sub || ""}</i></button>`; }).join("")}</div>
-    ${(o => o ? `<div class="kdet"><h3 style="margin:4px 0 0">${o.ic} ${o.t}</h3>${o.rows.map(([l, tg, vals, ok, u]) => { const vs = vals.filter(x => x.v != null), last = vs[vs.length - 1];
-      return `<div class="tr"><div><b>${l}</b><small>יעד ${tg}</small></div><div class="tv" style="color:${last == null ? "var(--faint)" : ok(last.v) ? "var(--ink)" : "var(--bad)"}">${last == null ? "·" : last.v + u}</div>${sparkSVG(vals, ok)}</div>`; }).join("")}</div>` : "")(T.find(x => x.k === kpiOpen))}</div>
+  const tiles = (L, cls) => `<div class="kt ${cls}">${L.map(x => { const has = x.v != null, bad = has && !x.ok(x.v), tr = x.s ? mini(x.s, x.ok) : "", dl = x.s ? delta(x.s, x.u) : "";
+      return `<button type="button" data-kt="${x.k}" aria-expanded="${kpiOpen === x.k}"><b class="${bad ? "r" : ""}">${has ? x.v + x.u : "·"}</b><span>${x.l}</span><i class="tdl">${tr}${x.sub && !dl ? x.sub : dl}</i></button>`; }).join("")}</div>`;
+  const det = () => (o => o ? `<div class="kdet"><h3 style="margin:4px 0 0">${o.ic} ${o.t}</h3>${o.rows.map(([l, tg, vals, ok, u]) => { const vs = vals.filter(x => x.v != null), last = vs[vs.length - 1];
+      return `<div class="tr"><div><b>${l}</b><small>יעד ${tg}</small></div><div class="tv" style="color:${last == null ? "var(--faint)" : ok(last.v) ? "var(--ink)" : "var(--bad)"}">${last == null ? "·" : last.v + u}</div>${sparkSVG(vals, ok)}</div>`; }).join("")}</div>` : "")(T.find(x => x.k === kpiOpen));
+  const okOf = L => L.filter(x => x.v != null && x.ok(x.v)).length;
+  let h = `<div class="card"><div class="row"><h3>⚙ תפעול האפליקציה</h3><span class="pill ${nw.connected ? "ok" : "bad"}">הבוט ${nw.connected ? "מחובר" : "מנותק"}</span></div>
+    <p class="hint" style="margin:0">${okOf(OPS)} מתוך ${OPS.length} ביעד. מספר באדום = מתחת ליעד. לחיצה פותחת את הפירוט.</p>
+    ${tiles(OPS, "")}${kpiOpen === "wa" ? det() : ""}</div>
+    <div class="card"><h3>🎯 איכות השיבוץ ושביעות רצון הצוות</h3>
+    <p class="hint" style="margin:0">${okOf(QUAL)} מתוך ${QUAL.length} ביעד.</p>
+    ${tiles(QUAL, "k4")}${kpiOpen && kpiOpen !== "wa" ? det() : ""}</div>
     ${todo.length ? `<div class="card"><h3>${todo.length === 1 ? "דבר אחד לטפל בו" : todo.length + " דברים לטפל בהם"}</h3><ol class="todo">${todo.map(t => `<li>${t}</li>`).join("")}</ol></div>` : `<div class="card"><p class="hint" style="margin:0">✓ הכל ביעד.</p></div>`}`;
   return h;
 }
@@ -2673,7 +2682,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "586d0d557551";
+  const BUILD = "c9340ab82278";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
