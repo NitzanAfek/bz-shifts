@@ -485,6 +485,16 @@ function teamWeekHTML(p, B, today){
 function viewWeek(){
   const today = new Date(), N = DATA.next, NW = addDays(W0, 7);
   let h = `<div class="seg" role="tablist"><button type="button" role="tab" data-w="cur" aria-selected="${wk!=="next"}">השבוע · ${dm(W0)}</button><button type="button" role="tab" data-w="next" aria-selected="${wk==="next"}">שבוע הבא · ${dm(NW)}</button></div>`;
+  if (wk === "next" && !N && RV && RV.status === "published" && RV.ws === iso(NW) && RV.out) {
+    // 8.12 (Nitzan): "the team got 'published' but I did not see it anywhere". Until the official roster of all posts
+    // arrives in "דיון חופשי", the week shows the schedule our team approved in the app.
+    const rows = [0, 1, 2, 3].map(s => [SH[s], "", [0, 1, 2, 3, 4, 5, 6].map(d => { const pi = RV.out[d * 4 + s]; return pi >= 0 ? RV.names[pi] : ""; })]);
+    rows.push(["חופש", "", [0, 1, 2, 3, 4, 5, 6].map(d => { const on = new Set([0, 1, 2, 3].map(s => RV.out[d * 4 + s])); return RV.names.filter((n, i) => !on.has(i)).join(", "); })]);
+    const pc = (posts.find(p => p.name === RV.post) || {}).color || "--p1";
+    view.innerHTML = h + `<div class="alert sw" style="margin:0 0 8px">✓ הסידור של הצוות שלנו לעמדה ${esc(RV.post)}, כפי שאושר באפליקציה. הסידור המלא של כל העמדות יגיע מנתן ב"דיון חופשי" ויחליף את זה אוטומטית.</div>` + teamWeekHTML({name: RV.post, color: pc, rows}, NW, today);
+    view.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wk = b.dataset.w; viewWeek(); });
+    return;
+  }
   if (wk === "next" && !N) {
     view.innerHTML = h + `<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h2>הסידור לשבוע הבא עוד לא פורסם</h2>
       <p class="hint">${dm(NW)} עד ${dm(addDays(NW,6))}. הסידור מתפרסם בדרך כלל ברביעי או חמישי בקבוצת "דיון חופשי", ויופיע כאן אוטומטית.</p></div>`;
@@ -2526,7 +2536,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "d6abb4a4101d";
+  const BUILD = "f0b633c6fd45";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
