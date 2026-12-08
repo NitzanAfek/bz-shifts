@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2f5fd0"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="בונקר"><style>body{margin:0}</style></head><body>
 <div id="app" hidden><title>בונקר צנובר</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=Assistant:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--ink:#1d2433;--muted:#667085;--faint:#98a2b3;--line:#e6e9ef;--soft:#f8f9fb;
 --acc:#2f5fd0;--accbg:#e8eefc;--note:#7a4fd6;--notebg:#f3eefe;--swap:#b86e00;--swapbg:#fff3df;--live:#0f7a6b;--livebg:#dff5f0;--bad:#c4321c;--badbg:#fdecea;--good:#1f8a4c;--goodbg:#e7f5ec;
@@ -28,6 +28,38 @@ html.ui-quiet .teamsel button,html.ui-quiet .fpick button,html.ui-quiet .fdays b
 html.ui-quiet .nextq{display:flex;justify-content:space-between;align-items:center;background:var(--accbg);border-radius:12px;padding:10px 14px}
 html.ui-quiet .nextq small{display:block;font-size:12px;color:var(--muted)}html.ui-quiet .nextq b{font-size:16px}
 html.ui-quiet .nextq em{font-style:normal;font-size:13px;font-weight:700;color:var(--acc)}
+/* ---- "עיצוב חדש" (Nitzan, 8.12, test): the look of the how-to video. Rubik titles, flat white cards on slate, filled segments, soft cells, amber = now ---- */
+html.ui-film h1{font-family:Rubik,Arial,sans-serif;font-weight:700;font-size:24px;letter-spacing:0}
+html.ui-film h2,html.ui-film .big{font-family:Rubik,Arial,sans-serif;font-weight:700;letter-spacing:0}
+html.ui-film .card{border:0;border-radius:14px;box-shadow:0 1px 2px rgba(30,37,48,.09);padding:12px 14px;gap:8px}
+html.ui-film h3{font-size:15px;font-weight:700;color:var(--muted)}
+html.ui-film .seg{border:0;border-radius:12px;padding:4px;gap:4px;background:var(--soft)}
+html.ui-film .seg button{border-radius:9px;font-size:14px;padding:8px 4px}
+html.ui-film .seg button[aria-selected="true"]{font-weight:700;box-shadow:0 1px 3px rgba(30,37,48,.18)}
+html.ui-film .btn{border-radius:12px;font-size:16px}
+html.ui-film .btn.sec{background:var(--card);color:var(--acc);border:0;box-shadow:inset 0 0 0 1.5px var(--line)}
+html.ui-film .pill{font-weight:700;background:var(--accbg);color:var(--acc)}
+html.ui-film .pill.ok{background:var(--accbg);color:var(--acc)}
+html.ui-film .gst{border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;background:var(--soft)}
+html.ui-film .gst.ok{background:var(--accbg);color:var(--acc)}html.ui-film .gst.no{background:var(--swapbg);color:var(--swap)}html.ui-film .gst.mid{background:var(--soft);color:var(--swap)}
+html.ui-film .chip,html.ui-film .mebtn,html.ui-film .cal{border:0;background:var(--soft);font-weight:700;color:var(--ink)}
+html.ui-film .chip[aria-pressed="true"]{background:var(--acc);color:var(--card)}
+html.ui-film .opt{border:0;background:var(--soft);border-radius:12px}
+html.ui-film .opt[aria-pressed="true"]{background:var(--accbg);box-shadow:inset 0 0 0 1.5px var(--acc)}
+html.ui-film select,html.ui-film textarea,html.ui-film input[type=text],html.ui-film input[type=number]{border-radius:12px;background:var(--soft);border-color:transparent}
+html.ui-film .alert{border:0!important;border-radius:12px}
+html.ui-film .days button,html.ui-film .tg{border:0;background:var(--soft);border-radius:8px}
+html.ui-film .days button.today{box-shadow:inset 0 0 0 1.5px var(--acc)}
+html.ui-film .days button[aria-selected="true"]{background:var(--acc);color:var(--card)}
+html.ui-film .tg[aria-pressed="true"],html.ui-film .tg.st1,html.ui-film .tg.st2,html.ui-film .tg.st3{border:0}
+html.ui-film .stats div,html.ui-film .kt button,html.ui-film .mgap div{border-radius:10px}
+html.ui-film .kt b,html.ui-film .stats b,html.ui-film .mgap b{font-family:Rubik,Arial,sans-serif;font-weight:700}
+html.ui-film .fnext{background:none;padding:0;font-weight:700}
+html.ui-film .tabs{border-top:0;box-shadow:0 -1px 0 var(--line)}
+html.ui-film .tabs button{font-size:12px;padding:7px 2px 9px;gap:3px}
+html.ui-film .tabs svg{width:50px;height:28px;padding:3px 14px;border-radius:14px;box-sizing:border-box}
+html.ui-film .tabs button[aria-selected="true"]{color:var(--acc);font-weight:700}
+html.ui-film .tabs button[aria-selected="true"] svg{background:var(--accbg)}
 .nextq{display:none}html.ui-quiet .nextq{display:flex}html.ui-pilot .nextq{display:none}
 .cand{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}.cand small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
 .card.nxt{background:var(--accbg)}.card.pof{box-shadow:inset 0 0 0 1.5px var(--swap)}
@@ -413,8 +445,8 @@ const peopleW = () => [...new Set(WK_().P.flatMap(p => p.rows.flatMap(r => r[2].
 const postOfW = name => { for (const p of WK_().P) if (!p.missing && p.rows.slice(0,4).some(r => r[2].some(c => nameOf(c).split(", ").some(n => same(n, name))))) return p.name; return ""; };
 
 // ---------- state ----------
-(function(){ try { const q = new URLSearchParams(location.search).get("ui"); if (q === "quiet" || q === "classic" || q === "pilot") localStorage.setItem("bz_ui", JSON.stringify(q));
-  const u = JSON.parse(localStorage.getItem("bz_ui") || '""'); if (u === "quiet" || u === "pilot") document.documentElement.classList.add("ui-quiet"); if (u === "pilot") document.documentElement.classList.add("ui-pilot"); } catch(e) {} })();
+(function(){ try { const q = new URLSearchParams(location.search).get("ui"); if (q === "quiet" || q === "classic" || q === "pilot" || q === "film") localStorage.setItem("bz_ui", JSON.stringify(q));
+  const u = JSON.parse(localStorage.getItem("bz_ui") || '""'); if (u === "quiet" || u === "pilot" || u === "film") document.documentElement.classList.add("ui-quiet"); if (u === "pilot" || u === "film") document.documentElement.classList.add("ui-pilot"); if (u === "film") document.documentElement.classList.add("ui-film"); } catch(e) {} })();
 const PILOT = document.documentElement.classList.contains("ui-pilot");
 const store = { get(k,d){ try { const v = localStorage.getItem("bz_"+k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
                 set(k,v){ try { localStorage.setItem("bz_"+k, JSON.stringify(v)); } catch(e){} } };
@@ -1532,7 +1564,7 @@ function viewSettings(){
     ${FBC && !TOKEN && canVerify() && me ? `<button type="button" class="btn pri" id="st_verify">אמת אותי בוואטסאפ</button>` : ""}
 </div>`;
   h += pushCard();
-  { const u = store.get("ui", ""); h += `<div class="card"><h3>גרסת האפליקציה</h3><div class="seg">${[["classic", "קלאסית"], ["quiet", "שקטה"], ["pilot", "חדשה (פיילוט)"]].map(([k, l]) => `<button type="button" data-ui="${k}" aria-selected="${(u || "classic") === k}">${l}</button>`).join("")}</div><p class="hint" style="margin:0">החדשה: מסך "השבוע שלי", "לא אוכל להגיע" עם מחליפים, ותיבת "דורש החלטה" לראש הצוות.</p></div>`; }
+  { const u = store.get("ui", ""); h += `<div class="card"><h3>גרסת האפליקציה</h3><div class="seg">${[["classic", "קלאסית"], ["quiet", "שקטה"], ["pilot", "חדשה (פיילוט)"], ["film", "עיצוב חדש 🧪"]].map(([k, l]) => `<button type="button" data-ui="${k}" aria-selected="${(u || "classic") === k}">${l}</button>`).join("")}</div><p class="hint" style="margin:0">עיצוב חדש: כמו החדשה, בשפה העיצובית של סרטון ההדרכה (לבדיקה). החדשה: מסך "השבוע שלי", "לא אוכל להגיע" עם מחליפים, ותיבת "דורש החלטה" לראש הצוות.</p></div>`; }
 
   if (ok) { const P = GDOC.prof = GDOC.prof || {};
     h += `<div class="card"><h3>יומן</h3>
@@ -1548,7 +1580,7 @@ function viewSettings(){
   const q = id => document.getElementById(id);
   q("st_name").onclick = pickMe;
   if (q("st_verify")) q("st_verify").onclick = () => verifySheet(canonN(me));
-  view.querySelectorAll("[data-ui]").forEach(b => b.onclick = () => { store.set("ui", b.dataset.ui); store.set("tab", b.dataset.ui === "pilot" ? "home" : "now"); location.reload(); });
+  view.querySelectorAll("[data-ui]").forEach(b => b.onclick = () => { store.set("ui", b.dataset.ui); store.set("tab", (b.dataset.ui === "pilot" || b.dataset.ui === "film") ? "home" : "now"); location.reload(); });
   if (q("st_pastef")) q("st_pastef").onsubmit = ev => { ev.preventDefault();   // 23.11: a home-screen app that lost its key gets it back from the personal link
     const v = q("st_paste").value.trim(), h = new URLSearchParams((v.split("#")[1] || ""));
     const k = h.get("k"), a = h.get("a");
@@ -2729,7 +2761,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "5ba42f6ddeff";
+  const BUILD = "804e7ca2c5c0";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
