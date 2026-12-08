@@ -461,12 +461,12 @@ const postOfW = name => { for (const p of WK_().P) if (!p.missing && p.rows.slic
 
 // ---------- state ----------
 (function(){ try { const q = new URLSearchParams(location.search).get("ui"); if (q === "quiet" || q === "classic" || q === "pilot" || q === "film" || q === "hybrid") localStorage.setItem("bz_ui", JSON.stringify(q));
-  const u = JSON.parse(localStorage.getItem("bz_ui") || '""'); if (u === "quiet" || u === "pilot" || u === "film" || u === "hybrid") document.documentElement.classList.add("ui-quiet"); if (u === "pilot" || u === "film") document.documentElement.classList.add("ui-pilot"); if (u === "film" || u === "hybrid") document.documentElement.classList.add("ui-film"); } catch(e) {} })();
+  const u = JSON.parse(localStorage.getItem("bz_ui") || '""'); document.documentElement.classList.add("ui-quiet", "ui-film"); /* 8.12 (Nitzan): one version for all: classic tabs, new design */ } catch(e) {} })();
 const PILOT = document.documentElement.classList.contains("ui-pilot");
 const store = { get(k,d){ try { const v = localStorage.getItem("bz_"+k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
                 set(k,v){ try { localStorage.setItem("bz_"+k, JSON.stringify(v)); } catch(e){} } };
 let me = store.get("me", "");
-let tab = store.get("tab", "now");
+let tab = store.get("tab", "now"); if (tab === "home" || tab === "inbox") tab = "now";
 const nowD = new Date();
 let day = (nowD >= W0 && nowD < addDays(W0,7)) ? Math.floor((nowD - W0) / 864e5) : 0;
 let askMode = "swap";
@@ -571,7 +571,11 @@ function teamWeekHTML(p, B, today){
 }
 function viewWeek(){
   const today = new Date(), N = DATA.next, NW = addDays(W0, 7);
-  let h = `<div class="seg" role="tablist"><button type="button" role="tab" data-w="cur" aria-selected="${wk!=="next"}">השבוע · ${dm(W0)}</button><button type="button" role="tab" data-w="next" aria-selected="${wk==="next"}">שבוע הבא · ${dm(NW)}</button></div>`;
+  let nq = "";
+  if (me) { const nx = myUpcoming(me).find(x => x.end > today);
+    if (nx) { const hrs = Math.max(0, (nx.start - today) / 36e5);
+      nq = `<div class="nextq"><div><small>המשמרת הבאה שלך</small><b>${DAYN[nx.day]} ${dm(addDays(nx.base || W0, nx.day))} · ${SH[nx.s]} · ${esc(nx.post)}</b></div><em>${nx.start <= today ? "עכשיו" : hrs < 24 ? "בעוד " + Math.floor(hrs) + " ש׳" : "בעוד " + Math.round(hrs / 24) + " ימים"}</em></div>`; } }
+  let h = nq + `<div class="seg" role="tablist"><button type="button" role="tab" data-w="cur" aria-selected="${wk!=="next"}">השבוע · ${dm(W0)}</button><button type="button" role="tab" data-w="next" aria-selected="${wk==="next"}">שבוע הבא · ${dm(NW)}</button></div>`;
   if (wk === "next" && !N && RV && (RV.status === "published" || RV.status === "open") && RV.ws === iso(NW) && RV.out) {
     // 8.12 (Nitzan): "the team got 'published' but I did not see it anywhere". Until the official roster of all posts
     // arrives in "דיון חופשי", the week shows the schedule our team approved in the app.
@@ -590,9 +594,6 @@ function viewWeek(){
   }
   const isNext = wk === "next" && N, P = isNext ? N.posts : posts, B = isNext ? new Date(N.week_start + "T00:00:00") : W0;
   if (isNext && N.posts.some(p => p.missing)) h += `<p class="hint">חלק מהעמדות עוד לא פורסמו: ${N.posts.filter(p=>p.missing).map(p=>esc(p.name)).join(", ")}.</p>`;
-  if (me) { const nx = myUpcoming(me).find(x => x.end > today);
-    if (nx) { const hrs = Math.max(0, (nx.start - today) / 36e5);
-      h += `<div class="nextq"><div><small>המשמרת הבאה שלך</small><b>${DAYN[nx.day]} ${dm(addDays(nx.base || W0, nx.day))} · ${SH[nx.s]} · ${esc(nx.post)}</b></div><em>${nx.start <= today ? "עכשיו" : hrs < 24 ? "בעוד " + Math.floor(hrs) + " ש׳" : "בעוד " + Math.round(hrs / 24) + " ימים"}</em></div>`; } }
   const wnote = cleanNote(isNext ? N.note : DATA.note);
   const wnoteH = wnote ? `<details class="wnote"><summary>הערות לסידור השבוע</summary><p>${esc(wnote).replace(/ · /g, "<br>")}</p></details>` : "";   // 8.12 (Nitzan): under the table
   const TP = teamPosts(P), myTeam = me && dirOf(me) && dirOf(me).team;
@@ -604,8 +605,8 @@ function viewWeek(){
     const tm = DIR.people.filter(x => x.team === rteam).map(x => x.n), away = [];
     for (let d = 0; d < 7; d++) for (const q of P) { if (q === TP[rteam] || q.missing) continue;
       for (let s_ = 0; s_ < 4; s_++) for (const n of nameOf(q.rows[s_][2][d]).split(", ")) if (n && tm.includes(canonN(n))) away.push(`${DAYN[d]} ${SH[s_]}: ${n} ב${q.name}`); }
-    h += teamWeekHTML(TP[rteam], B, today) + (away.length ? `<div class="card"><b style="font-size:14px">משמרות של הצוות בעמדות אחרות</b><p class="hint" style="margin:0">${away.map(esc).join("<br>")}</p></div>` : "")
-      + `<p class="hint">משבצת מסומנת = שינוי, לחיצה מראה מה השתנה.</p>` + wnoteH;
+    h += teamWeekHTML(TP[rteam], B, today)
+      + `<p class="hint">משבצת מסומנת = שינוי, לחיצה מראה מה השתנה.</p>`;
     view.innerHTML = h;
     view.querySelectorAll("td[data-why]").forEach(td => td.onclick = () => toast(td.dataset.why));
     view.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { rteam = b.dataset.rt; store.set("rteam", rteam); viewWeek(); });
@@ -626,7 +627,7 @@ function viewWeek(){
     }
     h += `</tr>`;
   }
-  h += `</tbody></table></div><p class="hint">משבצת מסומנת = שינוי מהסידור שפורסם. לחיצה עליה מראה מה השתנה.</p>` + wnoteH;
+  h += `</tbody></table></div><p class="hint">משבצת מסומנת = שינוי מהסידור שפורסם. לחיצה עליה מראה מה השתנה.</p>`;
   view.innerHTML = h;
   view.querySelectorAll("td[data-why]").forEach(td => td.onclick = () => toast(td.dataset.why));
   view.querySelectorAll(".days button").forEach(b => b.onclick = () => { day = +b.dataset.i; viewWeek(); });
@@ -1579,7 +1580,6 @@ function viewSettings(){
     ${FBC && !TOKEN && canVerify() && me ? `<button type="button" class="btn pri" id="st_verify">אמת אותי בוואטסאפ</button>` : ""}
 </div>`;
   h += pushCard();
-  { const u = store.get("ui", ""); h += `<div class="card"><h3>גרסת האפליקציה</h3><div class="seg uiseg">${[["classic", "קלאסית"], ["quiet", "שקטה"], ["pilot", "חדשה (פיילוט)"], ["film", "עיצוב חדש 🧪"], ["hybrid", "קלאסית בעיצוב חדש 🧪"]].map(([k, l]) => `<button type="button" data-ui="${k}" aria-selected="${(u || "classic") === k}">${l}</button>`).join("")}</div><p class="hint" style="margin:0">קלאסית בעיצוב חדש: הלשוניות של הקלאסית, בעיצוב של סרטון ההדרכה. עיצוב חדש: כמו החדשה, בשפה העיצובית של סרטון ההדרכה (לבדיקה). החדשה: מסך "השבוע שלי", "לא אוכל להגיע" עם מחליפים, ותיבת "דורש החלטה" לראש הצוות.</p></div>`; }
 
   if (ok) { const P = GDOC.prof = GDOC.prof || {};
     h += `<div class="card"><h3>יומן</h3>
@@ -2834,7 +2834,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "a3b858b36b68";
+  const BUILD = "e2127041783b";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
