@@ -205,6 +205,9 @@ textarea{min-height:90px;resize:vertical}
 .tabs button{position:relative}.tabs .bdg{position:absolute;top:5px;inset-inline-start:calc(50% + 6px);min-width:10px;height:10px;border-radius:6px;background:var(--bad);box-shadow:0 0 0 2px var(--card)}
 .subbar{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:4;margin:4px -16px -14px;padding:10px 16px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:0 -6px 14px rgba(0,0,0,.06)}
 .subbar .btn{width:100%;font-size:17px;padding:14px}.subbar p{margin:4px 0 0;text-align:center}
+.gflow{cursor:pointer}.gflow .flmap small{display:block;font-size:10px;color:var(--faint);white-space:nowrap;line-height:1.1}
+.gflow .ghd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.setup .row2{display:flex;gap:8px;flex-wrap:wrap}.setup .row2 .btn{min-width:0}.setup .later{font:inherit;font-size:13px;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;align-self:flex-start}
 .rvban{display:flex;align-items:center;gap:10px;background:var(--swapbg);border:1.5px solid var(--swap);border-radius:14px;padding:12px 14px;margin:0 0 10px;cursor:pointer;font:inherit;width:100%;text-align:start;color:var(--ink)}
 .rvban b{display:block;font-size:16px}.rvban span{font-size:13px;color:var(--muted)}.rvban i{font-style:normal;font-size:26px}.rvban em{margin-inline-start:auto;font-style:normal;font-weight:700;color:var(--acc);white-space:nowrap}
 .sc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.st{font:inherit;text-align:start;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;border:1.5px solid;cursor:pointer;color:var(--ink)}.st.ok{background:var(--goodbg);border-color:var(--good)}.st.no{background:var(--badbg);border-color:var(--bad)}.st[aria-expanded="true"]{box-shadow:0 0 0 3px var(--acc)}
@@ -289,6 +292,7 @@ table.twk tr.off td{font-size:12px;color:var(--muted)}table.twk .okd{color:var(-
 .fpick button.has{border-color:var(--good);color:var(--good);font-weight:700}
 .fpick button[aria-pressed="true"],.teamsel button[aria-pressed="true"]{background:var(--good);color:var(--card);border-color:var(--good);font-weight:700}
 .fopen{display:grid;gap:8px;background:var(--goodbg);border:1px solid var(--good);border-radius:12px;padding:10px}
+.teamsel button.mine::after{content:"";display:block;width:5px;height:5px;border-radius:50%;background:var(--acc);margin:3px auto 0}.teamsel button.mine[aria-pressed="true"]::after{background:var(--card)}
 .teamsel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.teamsel button{padding:8px 4px;font-size:13px;line-height:1.2}.teamsel button small{display:block;font-size:12px;opacity:.8}
 .wkbar{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex-wrap:wrap}.wkbar span{margin-inline-end:auto}
 .wkbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 10px;cursor:pointer}
@@ -594,7 +598,7 @@ function viewWeek(){
   const TP = teamPosts(P), myTeam = me && dirOf(me) && dirOf(me).team;
   if (rteam === null) rteam = myTeam && TP[myTeam] ? myTeam : "";
   if (rteam && !TP[rteam]) rteam = "";
-  h += `<div class="teamsel">${[["", "כל העמדות", "יום אחד"], ...Object.keys(TP).map(t => [t, t, TP[t].name])].map(([t, l, sub]) => `<button type="button" data-rt="${esc(t)}" aria-pressed="${rteam === t}">${t && t === myTeam ? "⭐ " : ""}${esc(l)}<small>${esc(sub)}</small></button>`).join("")}</div>`;
+  h += `<div class="teamsel">${[["", "כל העמדות", "יום אחד"], ...Object.keys(TP).map(t => [t, t, TP[t].name])].map(([t, l, sub]) => `<button type="button" data-rt="${esc(t)}" aria-pressed="${rteam === t}"${t && t === myTeam ? ` class="mine" aria-label="${esc(l)} (הצוות שלי)"` : ""}>${esc(l)}<small>${esc(sub)}</small></button>`).join("")}</div>`;
   if (rteam) {
     // the team's guards who worked another post that day (e.g. Nitzan, Sunday noon at ש״ג) get a line under the grid
     const tm = DIR.people.filter(x => x.team === rteam).map(x => x.n), away = [];
@@ -2731,9 +2735,58 @@ function render(){
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === tab));
   if (tab === "week" && !wkAuto && rvPending()) { wk = "next"; wkAuto = true; }
   (VIEWS[tab] || viewNow)();
-  if (tab === "now" || tab === "home") rvBanner();
+  if (tab === "now" || tab === "home") { topCards(); rvBanner(); }
   if (tab === "week" && wk === "next") injectReview();
   badges();
+}
+// 8.12 (Nitzan): the guard's own weekly timeline: where the constraints cycle stands, with its times
+function guardFlow(){
+  if (!me || typeof planWeeks !== "function") return "";
+  const now = new Date(); let ws = sundayOnOrAfter(addDays(now, 1));
+  if (now >= openAt(addDays(ws, 7))) ws = addDays(ws, 7);
+  const k = iso(ws), op = openAt(ws), lk = lockAt(ws), C = (GDOC && (GDOC.cons || {})[k]) || null;
+  const sub = !!(C && C.submitted && C.submitted >= (C.at || ""));
+  const rv = RV && RV.ws === k ? RV : null, pub = !!(rv && rv.status === "published") || !!(DATA.next && DATA.next.week_start === k);
+  const rated = !!(rv && GDOC && (((GDOC.review || {})[k]) || {}).v === rv.v);
+  const D = d => `${"אבגדהוש"[d.getDay()]}׳ ${dm(d)}`, when = d => `${DAYN[d.getDay()]} ${dm(d)} ב־${hhmm(d)}`;
+  const left = d => { const m = Math.max(0, d - now) / 60000; return m >= 2880 ? `עוד ${Math.floor(m / 1440)} ימים` : m >= 120 ? `עוד ${Math.floor(m / 60)} שעות` : `עוד ${Math.ceil(m)} דקות`; };
+  const st = [
+    ["נפתח", D(op), now >= op, `האילוצים לשבוע ${dm(ws)} נפתחים ${when(op)}`, ""],
+    ["הגשתי", sub ? "✓" : "", sub || now >= lk, `מלא והגש אילוצים עד ${when(lk)} (${left(lk)})`, "cons"],
+    ["נעילה", D(lk), now >= lk, `הוגש ✓. אפשר עוד לשנות עד ${when(lk)}`, "cons"],
+    ["טיוטה", "", !!rv || pub, `ראש הצוות בונה טיוטה. תקבל התראה כשהיא מוכנה`, ""],
+    ["ציון", "", rated || pub, `הטיוטה מחכה לציון שלך${rv && rv.due ? " עד " + DAYN[new Date(rv.due).getDay()] + " " + hhmm(new Date(rv.due)) : ""}`, "rate"],
+    ["פורסם", "", pub, `ראש הצוות מתקן לפי ההערות ומפרסם`, ""],
+    ["מתחיל", D(ws), now >= ws, `הסידור פורסם. השבוע מתחיל ${when(ws).replace(/ ב־.*/, "")}`, "week"]];
+  let cur = st.findIndex(x => !x[2]); if (cur < 0) cur = 6;
+  const nx = addDays(ws, 7), tail = cur === 6 ? ` · אילוצים ל־${dm(nx)} נפתחים ${when(openAt(nx))}` : "";
+  return `<div class="card gflow" data-go="${st[cur][4]}"><div class="ghd"><h3>השבוע של ${dm(ws)}</h3><span class="pill sw">שלב ${cur + 1} מתוך 7</span></div>
+    <ol class="flmap">${st.map((x, i) => `<li class="${x[2] && i !== cur ? "dn" : i === cur ? "cu" : ""}"><i>${x[2] && i !== cur ? "✓" : i + 1}</i><span>${x[0]}</span><small>${x[1] === "✓" ? "" : x[1]}</small></li>`).join("")}</ol>
+    <p class="fnext">עכשיו: ${esc(st[cur][3] + tail)}</p></div>`;
+}
+// 8.12 (Nitzan): ask on the main screen, not only in settings, for notifications and calendar sync
+function setupNudge(){
+  if (!(TOKEN && GDOC) || Date.now() < +store.get("setupLater", 0)) return "";
+  const pushOn = (GDOC.push || []).some(x => x.endpoint === store.get("pushEp", ""));
+  const canPush = DATA.vapid && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const iosOut = ENV.ios && !ENV.standalone, calOn = !!((GDOC.prof || {}).calSub);
+  const b = [];
+  if (!pushOn && DATA.vapid && iosOut) b.push(`<button type="button" class="btn pri" id="nu_inst">📲 התקן כדי לקבל התראות</button>`);
+  else if (!pushOn && canPush) b.push(`<button type="button" class="btn pri" id="nu_push">🔔 הפעל התראות</button>`);
+  if (!calOn && DATA.calLive) b.push(`<button type="button" class="btn sec" id="nu_cal">📅 סנכרן ליומן</button>`);
+  if (!b.length) return "";
+  return `<div class="card setup"><h3>שתי לחיצות, ולא תפספס כלום</h3><p class="hint" style="margin:0">התראה כשיש סידור חדש, החלפה שנוגעת אליך או תזכורת לאילוצים. המשמרות שלך מופיעות ביומן ומתעדכנות לבד.</p><div class="row2">${b.join("")}</div><button type="button" class="later" id="nu_later">אחר כך</button></div>`;
+}
+function topCards(){
+  const h = setupNudge() + guardFlow(); if (!h) return;
+  const box = document.createElement("div"); box.style.cssText = "display:flex;flex-direction:column;gap:12px"; box.innerHTML = h; view.prepend(box);
+  const q = id => box.querySelector("#" + id);
+  if (q("nu_push")) q("nu_push").onclick = async () => { await enablePush(); render(); };
+  if (q("nu_inst")) q("nu_inst").onclick = installBot;
+  if (q("nu_cal")) q("nu_cal").onclick = subscribeCal;
+  if (q("nu_later")) q("nu_later").onclick = () => { store.set("setupLater", Date.now() + 3 * 86400000); render(); };
+  const g = box.querySelector(".gflow"); if (g) g.onclick = () => { const t = g.dataset.go; if (!t) return;
+    if (t === "cons") tab = "cons"; else { tab = "week"; wk = "next"; } store.set("tab", tab); render(); window.scrollTo(0, 0); };
 }
 // the home screen only points to the draft; the draft itself lives in סידור ← שבוע הבא
 function rvBanner(){
@@ -2751,7 +2804,7 @@ if (PILOT) { const tb = document.getElementById("tabs");
   if (!T.some(([k]) => k === tab)) tab = "home"; if (rteam === null && me) rteam = myTeamOf(me); }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; store.set("tab", tab); if (tab === "inbox") LIN = null; render(); window.scrollTo(0,0); });
 render();
-setInterval(() => { if (tab === "now" && !document.activeElement?.closest?.(".rvg")) { viewNow(); rvBanner(); } badges(); }, 60000);
+setInterval(() => { if (tab === "now" && !document.activeElement?.closest?.(".rvg")) { viewNow(); topCards(); rvBanner(); } badges(); }, 60000);
 
 }
 
@@ -2772,7 +2825,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "17b1851a71f1";
+  const BUILD = "413b61ef7e4e";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
