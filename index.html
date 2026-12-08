@@ -168,6 +168,21 @@ textarea{min-height:90px;resize:vertical}
 .st .ic{font-size:20px}.st b{font-size:13px}.st strong{font-size:18px;line-height:1.2}.st small{font-size:11px;color:var(--muted)}.st em{font-style:normal;font-size:11.5px;font-weight:700}
 .kdet{border-top:1px solid var(--line);padding-top:4px}.tr{display:grid;grid-template-columns:1fr 70px;gap:2px 8px;border-top:1px solid var(--line);padding:8px 0}.tr:first-of-type{border-top:0}.tr b{font-size:14px}.tr small{display:block;color:var(--muted);font-size:11px}.tr .tv{font-size:20px;font-weight:800;text-align:end}.tr svg{grid-column:1/-1}
 .todo{margin:0;padding-inline-start:20px;font-size:14px;line-height:1.6;color:var(--ink)}
+/* 8.12: metrics tab in the scheduler's quiet tile language + a small trend */
+.kt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.kt button{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:10px;padding:10px 4px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px}
+.kt button[aria-expanded="true"]{box-shadow:inset 0 0 0 1.5px var(--line)}.kt b{font-family:Rubik,Arial,sans-serif;font-size:22px;line-height:1.2}.kt b.r{color:var(--bad)}.kt span{font-size:12.5px;color:var(--muted);line-height:1.25}
+.kt .tdl{font-style:normal;font-size:11px;color:var(--faint);display:flex;align-items:center;gap:4px;margin-top:3px}.kt .tdl svg{display:block}
+/* 8.12: locked week = quiet board (Nitzan approved "לוח נקי v2") */
+.lockbar{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.lockbar>span{font-size:22px}.lockbar b{display:block;font-size:15px}.lockbar small{color:var(--muted);font-size:12px}.lockbar .btn{margin-inline-start:auto;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0}.kpis b{display:block;font-size:18px;font-weight:700}.kpis b.r{color:var(--bad)}.kpis small{font-size:11px;color:var(--muted)}
+.g7{display:grid;grid-template-columns:44px repeat(7,1fr);gap:4px}.g7 .dh{text-align:center;font-size:12px;font-weight:700}.g7 .dh small{display:block;font-weight:400;font-size:10px;color:var(--muted)}
+.g7 .rh{font-size:12px;font-weight:700;display:flex;flex-direction:column;justify-content:center}.g7 .rh small{font-weight:400;font-size:10px;color:var(--muted)}
+.bc{position:relative;height:44px;border-radius:9px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:13px;cursor:pointer;min-width:0}.bc b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding:0 2px}
+.bc.sw{background:var(--swapbg);border-color:color-mix(in srgb,var(--swap) 55%,var(--line))}.bc.fx{border-color:var(--bad)}.bc.gap b{color:var(--bad)}.bc.fl b{color:var(--muted);font-weight:400;font-size:11px}
+.bc i{position:absolute;font-style:normal;font-size:10px;line-height:1}.bc .m2{top:3px;inset-inline-end:4px;color:var(--swap);font-weight:800}.bc .fa{bottom:3px;inset-inline-end:4px;color:var(--faint)}
+.bc .xl,.bflags .xl{background:var(--bad);color:#fff;border-radius:50%;width:15px;height:15px;display:inline-grid;place-items:center;font-size:10px;font-weight:800;font-style:normal}.bc .xl{top:-5px;inset-inline-start:-5px}
+.bof{display:flex;flex-direction:column;gap:2px;align-items:center;padding-top:4px;font-size:11px;color:var(--muted)}
+.bflags p{margin:4px 0;font-size:13.5px}
 .sech{display:flex;align-items:baseline;gap:8px;margin:18px 4px 6px}.sech h2{margin:0;font-size:19px}.sech span{color:var(--muted);font-size:13px}
 button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .sheet{position:fixed;inset:0;background:rgba(10,14,22,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
@@ -1750,7 +1765,7 @@ function sparkSVG(vals, ok){
   const lo = Math.min(...vs.map(x => x.v)), hi = Math.max(...vs.map(x => x.v)), rg = (hi - lo) || 1, W = 300, H = 46;
   const P = vs.map((x, i) => [W - 14 - i * (W - 28) / Math.max(1, vs.length - 1), 8 + (H - 22) * (1 - (x.v - lo) / rg)]);   // RTL: oldest on the right
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img"><polyline points="${P.map(p => p.map(Math.round).join(",")).join(" ")}" fill="none" stroke="var(--faint)" stroke-width="1.5"/>
-    ${P.map((p, i) => `<circle cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="4" fill="${ok(vs[i].v) ? "var(--good)" : "var(--bad)"}"/>`).join("")}
+    ${P.map((p, i) => `<circle cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="4" fill="${ok(vs[i].v) ? "var(--ink)" : "var(--bad)"}"/>`).join("")}
     <text x="${W - 4}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${vs[0].k}</text><text x="4" y="${H - 1}" font-size="10" fill="var(--muted)">${vs[vs.length - 1].k}</text></svg>`;
 }
 function metricsHTML(){
@@ -1784,12 +1799,29 @@ function metricsHTML(){
   if (lw.empty > 0) todo.push(`${lw.empty} משבצות ריקות בסידור.`);
   if (today.outages > 0) todo.push(`${today.outages} ניתוקים קצרים של הבוט היום.`);
   if (sp.some(v => v > 2)) todo.push(`פער של ${Math.max(...sp)} בין מי שעשה הכי הרבה להכי מעט (לילות או שבתות).`);
-  const okN = T.filter(x => x.ok).length;
+  // 8.12 (Nitzan): same quiet tiles as the scheduler's KPI row; a low number turns red; a tiny trend under the label
+  const ser = f => W(f), dd2 = days.map(d => ({k: dk(d.d), v: d.uptime})), do2 = days.map(d => ({k: dk(d.d), v: d.outages}));
+  const satS = W(w => w.draft_score ?? w.satisfaction);
+  const K = [
+    {k: "wa", l: "זמן מחובר היום", v: today.uptime, u: "%", ok: v => v >= 99, s: dd2},
+    {k: "wa", l: "ניתוקים היום", v: today.outages, u: "", ok: v => v === 0, s: do2, low: true},
+    {k: "cons", l: "חסימות כובדו", v: cb && cb.v, u: "%", ok: v => v === 100, s: ser(w => w.cons && w.cons.b)},
+    {k: "cons", l: "\"מעדיף שלא\" כובדו", v: cn && cn.v, u: "%", ok: v => v >= 85, s: ser(w => w.cons && w.cons.n)},
+    {k: "sat", l: satN ? `ציון הצוות · ${satN.v} ענו` : "ציון הצוות", v: sat && sat.v, u: "", ok: v => v >= 4, s: satS},
+    {k: "fair", l: "פער לילות/שבתות", v: sp.length ? Math.max(...sp) : null, u: "", ok: v => v <= 2, s: null, sub: "ב־6 שבועות · יעד 2"}];
+  const mini = (vals, ok) => { const vs = (vals || []).filter(x => x.v != null).slice(-8); if (vs.length < 2) return "";
+    const lo = Math.min(...vs.map(x => x.v)), hi = Math.max(...vs.map(x => x.v)), rg = (hi - lo) || 1, w = 44, h = 14;
+    const P = vs.map((x, i) => [w - 2 - i * (w - 4) / (vs.length - 1), 2 + (h - 4) * (1 - (x.v - lo) / rg)]), L = P[P.length - 1];
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${P.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--faint)" stroke-width="1.2"/><circle cx="${L[0].toFixed(1)}" cy="${L[1].toFixed(1)}" r="2.2" fill="${ok(vs[vs.length - 1].v) ? "var(--ink)" : "var(--bad)"}"/></svg>`; };
+  const delta = (vals, u) => { const vs = (vals || []).filter(x => x.v != null); if (vs.length < 2) return ""; const a = vs[vs.length - 1].v, b = vs[vs.length - 2].v, df = Math.round((a - b) * 10) / 10;
+    return df === 0 ? "ללא שינוי" : `${df > 0 ? "↑" : "↓"} ${Math.abs(df)}${u}`; };
+  const okN = K.filter(x => x.v != null && x.ok(x.v)).length;
   let h = `<div class="card"><div class="row"><h3>מדדים</h3><span class="pill ${nw.connected ? "ok" : "bad"}">הבוט ${nw.connected ? "מחובר" : "מנותק"}</span></div>
-    <p class="hint" style="margin:0">${okN} מתוך 4 ביעד. לחיצה על כרטיס פותחת את המגמה.</p>
-    <div class="sc">${T.map(x => `<button type="button" class="st ${x.ok ? "ok" : "no"}" data-kt="${x.k}" aria-expanded="${kpiOpen === x.k}"><span class="ic">${x.ic}</span><b>${x.t}</b><strong>${x.v}</strong><small>${x.sub}</small>${x.note ? `<em>${x.note}</em>` : ""}</button>`).join("")}</div>
+    <p class="hint" style="margin:0">${okN} מתוך ${K.length} ביעד. מספר באדום = מתחת ליעד. לחיצה פותחת את הפירוט.</p>
+    <div class="kt">${K.map(x => { const has = x.v != null, bad = has && !x.ok(x.v), tr = x.s ? mini(x.s, x.ok) : "", dl = x.s ? delta(x.s, x.u) : "";
+      return `<button type="button" data-kt="${x.k}" aria-expanded="${kpiOpen === x.k}"><b class="${bad ? "r" : ""}">${has ? x.v + x.u : "·"}</b><span>${x.l}</span><i class="tdl">${tr}${dl || x.sub || ""}</i></button>`; }).join("")}</div>
     ${(o => o ? `<div class="kdet"><h3 style="margin:4px 0 0">${o.ic} ${o.t}</h3>${o.rows.map(([l, tg, vals, ok, u]) => { const vs = vals.filter(x => x.v != null), last = vs[vs.length - 1];
-      return `<div class="tr"><div><b>${l}</b><small>יעד ${tg}</small></div><div class="tv" style="color:${last == null ? "var(--faint)" : ok(last.v) ? "var(--good)" : "var(--bad)"}">${last == null ? "·" : last.v + u}</div>${sparkSVG(vals, ok)}</div>`; }).join("")}</div>` : "")(T.find(x => x.k === kpiOpen))}</div>
+      return `<div class="tr"><div><b>${l}</b><small>יעד ${tg}</small></div><div class="tv" style="color:${last == null ? "var(--faint)" : ok(last.v) ? "var(--ink)" : "var(--bad)"}">${last == null ? "·" : last.v + u}</div>${sparkSVG(vals, ok)}</div>`; }).join("")}</div>` : "")(T.find(x => x.k === kpiOpen))}</div>
     ${todo.length ? `<div class="card"><h3>${todo.length === 1 ? "דבר אחד לטפל בו" : todo.length + " דברים לטפל בהם"}</h3><ol class="todo">${todo.map(t => `<li>${t}</li>`).join("")}</ol></div>` : `<div class="card"><p class="hint" style="margin:0">✓ הכל ביעד.</p></div>`}`;
   return h;
 }
@@ -2170,15 +2202,50 @@ function ruleSheet(n){
     ADOC.personal[n] = Object.assign({}, R, {noEveAfterNight: ne, noonAfterNight: ne, maxN: mn === "" ? null : +mn, note: nt});
     if (!ne && mn === "" && !nt) delete ADOC.personal[n]; saveAdmin(); sh.remove(); viewAdmin(); };
 }
+let boardEdit = {};
+function boardHTML(d, ws, cellCls, team){
+  const R0 = (ADOC.review || {})[d.ws], same = R0 && R0.status !== "closed" && JSON.stringify(R0.out) === JSON.stringify(d.out);
+  let sub = "";
+  if (same) { const A = rvAnswers(Object.assign({ws: d.ws}, R0)), got = A.filter(x => x.a), scd = got.filter(x => x.a.score);
+    sub = `גרסה ${R0.v}${scd.length ? " · ציון הצוות " + (scd.reduce((t, x) => t + x.a.score, 0) / scd.length).toFixed(1) : ""} · ${got.length} מתוך ${A.length} ענו`; }
+  else sub = "כל המשבצות נעולות. בנייה מחדש לא תזיז אף אחד";
+  // what to check: rule flags that name a slot, and ✋ requests from the team review
+  const chk = [], X = new Set();
+  d.flags.filter(f => !f.includes("שמור למתגבר")).forEach(f => { let hit = null;
+    for (let dd = 0; dd < 7 && !hit; dd++) for (let s_ = 0; s_ < 4 && !hit; s_++) if (f.includes(`${DAYN[dd]} ${SH[s_]}`)) hit = dd + "-" + s_;
+    if (hit) X.add(hit); chk.push(f); });
+  if (same) rvAnswers(Object.assign({ws: d.ws}, R0)).filter(x => x.a).forEach(x => (x.a.cant || []).forEach(k => { X.add(k); const [a, b] = k.split("-").map(Number);
+    chk.push(`${shortName(x.n)}, ${DAYN[a]} ${SH[b]}: ✋ ביקש לא${x.a.note ? ` ("${x.a.note.length > 70 ? x.a.note.slice(0, 70) + "…" : x.a.note}")` : ""}`); }));
+  const onBlock = d.flags.filter(f => f.includes("על חסום")).length, onNot = d.people.reduce((t, p) => t + p.broke.length, 0);
+  const nts = team.map(i => d.people[i].nt), ntR = nts.length ? `${Math.min(...nts)}-${Math.max(...nts)}` : "·";
+  let t = `<div class="card"><div class="lockbar"><span>🔒</span><div><b>שבוע ${dm(ws)} נעול${R0 && R0.status === "published" && same ? " ופורסם" : ""}</b><small>${esc(sub)}</small></div><button type="button" class="btn sec sm" id="abedit">פתח לעריכה</button></div>
+    <div class="kpis"><div><b class="${onBlock ? "r" : ""}">${onBlock}</b><small>על חסימה</small></div><div><b>${onNot}</b><small>על "מעדיף שלא"</small></div><div><b dir="ltr">${ntR}</b><small>לילות לאדם</small></div><div><b class="${chk.length ? "r" : ""}">${chk.length}</b><small>לבדיקה</small></div></div>
+    <div class="g7"><span></span>${DAYN.map((x, dd) => `<span class="dh">${"אבגדהוש"[dd]}׳<small>${dm(addDays(ws, dd))}</small></span>`).join("")}`;
+  for (let s_ = 0; s_ < 4; s_++) {
+    t += `<span class="rh">${SH[s_]}<small>${["07-13","13-19","19-01","01-07"][s_]}</small></span>`;
+    for (let dd = 0; dd < 7; dd++) { const k = dd + "-" + s_, pi = d.out[dd*4 + s_], cl = cellCls(pi, dd, s_), lk = (((ADOC.locks || {})[d.ws]) || {})[k];
+      const cls = ["bc", cl === "sw" ? "sw" : "", X.has(k) ? "fx" : "", pi < 0 ? (lk === "—" ? "fl" : "gap") : ""].filter(Boolean).join(" ");
+      t += `<span class="${cls}" data-cell="${k}"><b>${pi < 0 ? (lk === "—" ? "למתגבר" : "חסר") : esc(shortName(d.names[pi]))}</b>${cl === "sw" ? `<i class="m2">↓</i>` : ""}${cl === "fair" ? `<i class="fa">⚖</i>` : ""}${X.has(k) ? `<i class="xl">!</i>` : ""}</span>`; }
+  }
+  t += `<span class="rh">חופש</span>`;
+  for (let dd = 0; dd < 7; dd++) { const on = new Set([0, 1, 2, 3].map(s_ => d.out[dd*4 + s_]));
+    t += `<span class="bof">${team.filter(i => !on.has(i)).map(i => `<span>${esc(shortName(d.people[i].n))}</span>`).join("") || "·"}</span>`; }
+  t += `</div>${chk.length ? `<div class="bflags">${chk.slice(0, 10).map(f => `<p><i class="xl">!</i> ${esc(f)}</p>`).join("")}</div>` : `<p class="hint" style="margin:0">✓ אין מה לבדוק: כל החוקים נשמרו.</p>`}
+    ${d.kpi.three.length ? `<p class="hint" style="margin:0">3 ימי חופש: <b>${d.kpi.three.map(esc).join(", ")}</b> (לפי התור).</p>` : ""}
+    <p class="hint" style="margin:0;font-size:12px">↓ = על "מעדיף שלא" (רק זה מסומן, השאר בסדר) · ⚖ = לפי תור ההוגנות · ! = לבדיקה. לחיצה על משבצת מסבירה ומאפשרת להחליף.</p></div>`;
+  return t;
+}
 function drawDraft(){
   const d = draft, ws = new Date(d.ws + "T00:00:00"), el = document.getElementById("aout"); if (!el) return;
   const FS = new Set(fairSlots(d).map(f => f.k));
   const cellCls = (pi, dd, s) => { if (pi < 0) return "bad"; if (FS.has(dd + "-" + s)) return "fair"; const p = d.people[pi]; const k = `${DAYN[dd]} ${SH[s]}`; return p.broke.includes(k) ? "sw" : p.got.includes(k) ? "lv" : ""; };
+  const board = Object.keys(((ADOC.locks || {})[d.ws]) || {}).length >= 28 && !boardEdit[d.ws];
   let t = gapsHTML(d, ws) + `<div class="card"><div class="stats s4"><div><b>${d.kpi.hard ? "⚠ " + d.kpi.hard : "100%"}</b><span>אילוצים קשיחים</span></div><div><b>${d.kpi.softPct}%</b><span>"מעדיף שלא" כובדו</span></div><div><b>${d.kpi.nights}</b><span>לילות לקבוע</span></div><div><b>${d.kpi.floaterShifts}</b><span>משמרות מתגבר</span></div></div>
     ${d.kpi.three.length ? `<p class="hint">3 ימי חופש: <b>${d.kpi.three.map(esc).join(", ")}</b> (לפי התור).</p>` : ""}
     ${d.flags.some(f => f.includes("שמור למתגבר")) ? `<p class="hint" style="margin:0">🔒 שמור למתגבר מצוות אחר: ${d.flags.filter(f => f.includes("שמור למתגבר")).map(f => esc(f.split(":")[0])).join(", ")}</p>` : ""}
     ${d.flags.filter(f => !f.includes("שמור למתגבר")).length ? `<div class="alert bad"><b>חוקים שנשברו</b><ul>${d.flags.filter(f => !f.includes("שמור למתגבר")).slice(0, 8).map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>` : `<span class="pill ok">✓ כל החוקים נשמרו: עד 5 משמרות, 2 ימי חופש, אין מנוחה של 6 שעות</span>`}</div>`;
   const team = d.people.map((p, i) => i).filter(i => d.people[i].kind === "core");
+  if (board) t = boardHTML(d, ws, cellCls, team); else {
   t += `<div class="card flush"><div class="tw"><table class="twk"><thead><tr><th>${esc(d.post)}</th>${DAYN.map((x, dd) => `<th>${"אבגדהוש"[dd]}׳<small>${dm(addDays(ws, dd))}</small></th>`).join("")}</tr></thead><tbody>`;
   for (let s_ = 0; s_ < 4; s_++) {
     t += `<tr><th>${SH[s_]}<small>${["07-13","13-19","19-01","01-07"][s_]}</small></th>`;
@@ -2194,7 +2261,7 @@ function drawDraft(){
       else if (r) xs.push(`<span class="nod">⚠${esc(shortName(p.n))}</span>`); });
     t += `<td>${xs.join("<br>") || "·"}</td>`; }
   t += `</tr></tbody></table></div></div>
-    <p class="hint"><span class="lgd lv"></span>קיבל משמרת שביקש · <span class="lgd sw"></span>"מעדיף שלא" שנשבר · <span class="lgd bad"></span>חסר שומר · ⚖ שבת לפי ספר ההוגנות · בחופש: ✓ ביקש וקיבל, ⚠ ביקש ולא קיבל, 🔒 חופש פיצוי (לחיצה על שם בשורת החופש נועלת אותו)</p>` + fairHTML(d);
+    <p class="hint"><span class="lgd lv"></span>קיבל משמרת שביקש · <span class="lgd sw"></span>"מעדיף שלא" שנשבר · <span class="lgd bad"></span>חסר שומר · ⚖ שבת לפי ספר ההוגנות · בחופש: ✓ ביקש וקיבל, ⚠ ביקש ולא קיבל, 🔒 חופש פיצוי (לחיצה על שם בשורת החופש נועלת אותו)</p>` + fairHTML(d); }
   t += `<div class="card"><details><summary style="cursor:pointer;font-weight:700">פירוט לכל שומר</summary><div class="tw"><table><thead><tr><th style="text-align:start;width:96px">שומר</th><th>משמרות</th><th>לילות</th><th>שישי</th><th>שבת</th><th>חופש</th></tr></thead><tbody>
     ${d.people.map(p => `<tr><th>${esc(p.n)}${p.kind === "floater" ? "<small>מתגבר</small>" : ""}</th><td>${p.cnt}</td><td>${p.nt}<small>${p.led.nt} ב־${LED.weeks.length} שב׳</small></td><td>${p.fri}</td><td>${p.sat}<small>${p.led.sat} ב־${LED.weeks.length} שב׳</small></td><td>${(o => `${o.off.length}<small>${o.off.map(d1).join(" ")}${o.asked.length ? `<br>ביקש: ${o.asked.map(dd => d1(dd) + (o.got.includes(dd) ? "✓" : "✗")).join(" ")}` : ""}</small>`)(offOf(d, d.people.indexOf(p)))}</td></tr>`).join("")}</tbody></table></div>`;
   t += `<h3 style="margin-top:8px">למה כל אחד קיבל את מה שקיבל</h3>${d.people.filter(p => p.cnt).map(p => `<p class="hint"><b>${esc(p.n)}:</b> ${p.pref ? `קיבל ${p.got.length} מתוך ${p.pref} "מעדיף". ` : ""}${p.broke.length ? `"מעדיף שלא" שנשבר: ${p.broke.join(", ")} (אין חלופה בלי לשבור חוק). ` : ""}לילות ב־${LED.weeks.length} שבועות: ${p.led.nt}. ${p.shabNow.length ? `שבת: ${p.shabNow.map(slotTxt).join(", ")}${p.shab && p.shab.ago != null ? ` (קודם: לפני ${p.shab.ago} שבועות)` : ""}.` : p.shab && p.shab.ago === 1 ? "לא בשבת, כי היה בשבוע שעבר." : ""}${p.kind === "core" ? (p.off >= 3 ? " 3 ימי חופש השבוע." : "") : " מתגבר."}${((GDOCS[p.n] || {}).prof || {}).note ? ` 💬 "${esc(GDOCS[p.n].prof.note)}"` : ""}</p>`).join("")}</details></div>`;
@@ -2203,7 +2270,9 @@ function drawDraft(){
   t += `<div class="card"><div class="row"><h3>${acc ? "✓ הטיוטה התקבלה" : "טיוטה, עוד לא התקבלה"}</h3>${acc ? `<span class="pill ok">${dm(new Date(acc))} ${hhmm(new Date(acc))}</span>` : ""}</div>
     ${acc ? `<p class="hint" style="margin:0">כל המשבצות נעולות. בנייה מחדש לא תשנה אותה. אפשר עדיין לשנות משבצת בודדת בלחיצה.</p>` : ""}
     <div class="actions">${acc ? `<button type="button" class="btn sec" id="aunacc">בטל קבלה</button>` : `<button type="button" class="btn pri" id="aacc">✓ קבל את הטיוטה</button>`}<a class="btn wa" target="_blank" rel="noopener" href="${waLink(txt)}">שלח בוואטסאפ</a><button type="button" class="btn sec" id="acp">העתק</button></div></div>`;
-  el.innerHTML = `<p class="hint" style="margin:0 0 6px">👆 לחיצה על משבצת: לקבוע מי שומר בה. השאר ייבנה מחדש סביב מה שקבעת.</p>` + t;
+  el.innerHTML = (board ? "" : `<p class="hint" style="margin:0 0 6px">👆 לחיצה על משבצת: לקבוע מי שומר בה. השאר ייבנה מחדש סביב מה שקבעת.</p>${boardEdit[d.ws] ? `<button type="button" class="btn sec sm" id="abview" style="margin-bottom:6px">🔒 חזור ללוח הנקי</button>` : ""}`) + t;
+  const be = document.getElementById("abedit"); if (be) be.onclick = () => { boardEdit[d.ws] = true; drawDraft(); };
+  const bv = document.getElementById("abview"); if (bv) bv.onclick = () => { delete boardEdit[d.ws]; drawDraft(); };
   el.querySelectorAll("[data-cell]").forEach(td => td.onclick = () => cellSheet(d, td.dataset.cell));
   el.querySelectorAll("[data-offlk]").forEach(sp => sp.onclick = () => { const [n, dd] = sp.dataset.offlk.split("|"), day = +dd;
     const W_ = (ADOC.offLocks = ADOC.offLocks || {})[d.ws] = ADOC.offLocks[d.ws] || {}, o = W_[n] = W_[n] || {days: []};
@@ -2604,7 +2673,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "6c377ddded7d";
+  const BUILD = "586d0d557551";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
