@@ -206,13 +206,13 @@ textarea{min-height:90px;resize:vertical}
 .kt.k4{grid-template-columns:repeat(4,1fr);gap:6px}.kt.k4 b{font-size:20px}.kt.k4 span{font-size:11.5px}
 .kt .tdl{font-style:normal;font-size:11px;color:var(--faint);display:flex;align-items:center;gap:4px;margin-top:3px}.kt .tdl svg{display:block}
 /* 8.12: process map on top of שיבוץ */
-.fl{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
-.fl::before{content:"";position:absolute;top:14px;inset-inline:8%;height:2px;background:var(--line)}
-.fl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
-.fl i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--card);border:2px solid var(--line);color:var(--muted);z-index:1}
-.fl span{font-size:11px;color:var(--muted);white-space:nowrap}
-.fl li.dn i{background:var(--acc);border-color:var(--acc);color:var(--card)}.fl li.dn span{color:var(--ink)}
-.fl li.cu i{background:var(--swap);border-color:var(--swap);color:#fff;box-shadow:0 0 0 4px var(--swapbg)}.fl li.cu span{color:var(--ink);font-weight:700}
+.flmap{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.flmap::before{content:"";position:absolute;top:14px;inset-inline:8%;height:2px;background:var(--line)}
+.flmap li{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.flmap i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--card);border:2px solid var(--line);color:var(--muted);z-index:1}
+.flmap span{font-size:11px;color:var(--muted);white-space:nowrap}
+.flmap li.dn i{background:var(--acc);border-color:var(--acc);color:var(--card)}.flmap li.dn span{color:var(--ink)}
+.flmap li.cu i{background:var(--swap);border-color:var(--swap);color:#fff;box-shadow:0 0 0 4px var(--swapbg)}.flmap li.cu span{color:var(--ink);font-weight:700}
 .fnext{margin:0;font-size:14px;background:var(--swapbg);border-radius:10px;padding:8px 10px}
 /* 8.12: locked week = quiet board (Nitzan approved "לוח נקי v2") */
 .lockbar{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.lockbar>span{font-size:22px}.lockbar b{display:block;font-size:15px}.lockbar small{color:var(--muted);font-size:12px}.lockbar .btn{margin-inline-start:auto;white-space:nowrap}
@@ -2287,7 +2287,7 @@ function flowHTML(ws, core){
     ["רשמי", official, `מחכים לסידור הרשמי של נתן. החלפות: בקבוצת החלפת משמרת`]];
   const cur = st.findIndex(x => !x[1]);
   return `<div class="card flow"><div class="row"><h3>שבוע ${dm(ws)}: איפה אנחנו</h3>${cur < 0 ? `<span class="pill ok">✓ הושלם</span>` : `<span class="pill sw">שלב ${cur + 1} מתוך ${st.length}</span>`}</div>
-    <ol class="fl">${st.map((x, i) => `<li class="${x[1] ? "dn" : i === cur ? "cu" : ""}"><i>${x[1] ? "✓" : i + 1}</i><span>${x[0]}</span></li>`).join("")}</ol>
+    <ol class="flmap">${st.map((x, i) => `<li class="${x[1] ? "dn" : i === cur ? "cu" : ""}"><i>${x[1] ? "✓" : i + 1}</i><span>${x[0]}</span></li>`).join("")}</ol>
     ${cur >= 0 ? `<p class="fnext"><b>עכשיו:</b> ${esc(st[cur][2])}</p>` : ""}</div>`;
 }
 let boardEdit = {};
@@ -2761,7 +2761,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "804e7ca2c5c0";
+  const BUILD = "4cf6ec3defc5";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
