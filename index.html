@@ -1951,16 +1951,39 @@ async function waBanner(){
   if (!stale && !down) return "";
   return `<div class="alert bad"><b>${stale ? "הבוט כבוי" : "הבוט מנותק מוואטסאפ"}${h.waOpenAt ? " מאז " + dm(new Date(h.waOpenAt)) + " " + hhmm(new Date(h.waOpenAt)) : ""}.</b> החלפות ודיווחים מהקבוצות לא נקלטים עד שיתחבר. ניצן מקבל התראה.</div>`;
 }
+// 13.12 (Nitzan): days-off center for the mission managers (Natan, Moshe) and Nitzan: who has 3 days off in a week,
+// bunker wide, from the published rosters (DATA.ledger, already in every app). Lives under "שיבוץ".
+let offWk = "";
+const isCmd = () => !!me && (dirOf(me) || {}).type === "commander";
+function offHTML(){
+  const today = iso(new Date()), WS = (LED.weeks || []).slice().sort(), cur = WS.filter(w => w <= today).pop() || WS[WS.length - 1];
+  if (!WS.length) return `<div class="card"><p class="hint">אין עדיין סידורים שפורסמו.</p></div>`;
+  if (!WS.includes(offWk)) offWk = cur;
+  const rows = Object.entries(LED.people || {}).map(([n, w]) => [n, w[offWk]]).filter(([, x]) => x && x.off >= 3)
+    .map(([n, x]) => { const on = new Set((x.sl || []).map(s => s[0])); return {n, off: x.off, sh: x.sh, team: myTeamOf(n), days: [0,1,2,3,4,5,6].filter(d => !on.has(d))}; })
+    .sort((a, b) => b.off - a.off || (a.team || "ת").localeCompare(b.team || "ת", "he") || a.n.localeCompare(b.n, "he"));
+  const cnt = wk => Object.values(LED.people || {}).filter(w => w[wk] && w[wk].off >= 3).length;
+  const last = WS.slice(-5);
+  return `<div class="card"><h3>🏖️ 3 ימי חופש בשבוע</h3><p class="hint" style="margin:0">כל הבונקר, לפי הסידור שפורסם. השבוע מתחיל ביום ראשון.</p>
+    <div class="kt k4">${last.slice(-4).map(w => `<button type="button" data-ow="${w}" aria-expanded="${w === offWk}"><b>${cnt(w)}</b><span>${w === cur ? "<u>השבוע</u>" : "שבוע " + dm(new Date(w + "T00:00:00"))}</span></button>`).join("")}</div>
+    ${rows.length ? rows.map(r => `<div class="tr"><div><b>${esc(r.n)}</b><small>${r.team ? "צוות " + esc(r.team) : "מתגבר / ללא צוות"} · ${r.sh} משמרות</small></div><div class="tv">${r.off}</div><small style="grid-column:1/-1;color:var(--muted)">חופש: ${r.days.map(d => DAYN[d]).join(", ")}</small></div>`).join("")
+      : `<p class="hint" style="margin:0">אף אחד לא קיבל 3 ימי חופש בשבוע ${dm(new Date(offWk + "T00:00:00"))}.</p>`}
+    ${LED.complete && LED.complete[offWk] === false ? `<p class="hint" style="margin:0;font-size:12.5px">הסידור של השבוע הזה עוד לא הושלם בכל העמדות, הרשימה יכולה להשתנות.</p>` : ""}</div>`;
+}
+function wireOff(again){ view.querySelectorAll("[data-ow]").forEach(b => b.onclick = () => { offWk = b.dataset.ow; again(); }); }
+// commanders have no scheduler key: their "שיבוץ" tab shows only what is theirs (for now: days off)
+function viewCmd(){ view.innerHTML = `<div class="seg" role="tablist"><button type="button" role="tab" aria-selected="true">חופשים</button></div>${offHTML()}`; wireOff(viewCmd); }
+function viewPlan(){ return ADMIN && FBC ? viewAdmin() : viewCmd(); }
 function viewAdmin(){
   waBanner().then(b => { const el = document.getElementById("waban"); if (el) el.innerHTML = b; });
   if (!FBC) { view.innerHTML = `<div class="card"><h2>שיבוץ</h2><div class="alert bad">השרת עוד לא מחובר.</div></div>`; return; }
   if (aState === "idle" || aState === "loading") { view.innerHTML = `<div class="card"><p class="hint">טוען את נתוני הצוות…</p></div>`; loadAdmin(); return; }
   if (aState === "error") { view.innerHTML = `<div class="card"><div class="alert bad">אין חיבור לשרת. <button class="mebtn" id="aretry">נסה שוב</button></div></div>`; document.getElementById("aretry").onclick = () => { aState = "idle"; viewAdmin(); }; return; }
-  const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ...(ADOC.owner ? [["teams", "צוותים"], ["pool", "שומרים"], ["kpi", "מדדים"]] : [])];
-  if ((["pool", "kpi", "teams"].includes(aTab) && !ADOC.owner) || aTab === "sos" || aTab === "fair") aTab = "team";   // 8.12: fairness lives in צוות
+  const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ...(ADOC.owner ? [["teams", "צוותים"], ["pool", "שומרים"], ["kpi", "מדדים"], ["off", "חופשים"]] : [])];
+  if ((["pool", "kpi", "teams", "off"].includes(aTab) && !ADOC.owner) || aTab === "sos" || aTab === "fair") aTab = "team";   // 8.12: fairness lives in צוות
   // 23.11 (Nitzan: simple, minimum scrolling): one compact strip instead of a title card
   let h = `<div id="waban"></div><div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-at="${k}" aria-selected="${aTab === k}">${l}</button>`).join("")}</div>
-    ${!["pool", "kpi", "teams"].includes(aTab) && adminWeeks().length > 1 ? `<div class="wkbar"><span>צוות ${esc(TEAM_LABEL)} · שבוע</span>${adminWeeks().map((w, i) => `<button type="button" data-aw="${i}" aria-pressed="${aWeek === i}">${dm(w)} ${i === 0 ? "🔒" : consOpen(w) ? "✏️" : "⏳"}</button>`).join("")}</div>` : ""}`;
+    ${!["pool", "kpi", "teams", "off"].includes(aTab) && adminWeeks().length > 1 ? `<div class="wkbar"><span>צוות ${esc(TEAM_LABEL)} · שבוע</span>${adminWeeks().map((w, i) => `<button type="button" data-aw="${i}" aria-pressed="${aWeek === i}">${dm(w)} ${i === 0 ? "🔒" : consOpen(w) ? "✏️" : "⏳"}</button>`).join("")}</div>` : ""}`;
   const AW = adminWeeks(); if (aWeek >= AW.length) aWeek = 0;
   const core = teamCore(ADOC), flo = teamFloaters(ADOC), W = [AW[aWeek]]; AWS = W[0];
   if (aTab === "team") {
@@ -2007,6 +2030,8 @@ function viewAdmin(){
     const fresh3 = (DATA.flags || []).filter(f => { const ts = (DATA.alertTs || {})[f]; return ts && Date.now() / 1000 - ts < 3 * 86400; });
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
 
+  } else if (aTab === "off") {   // 13.12: days-off center
+    h += offHTML();
   } else if (aTab === "kpi") {   // 8.12 (Nitzan): the metrics get their own tab
     loadHealth().then(ch => { if (ch && aTab === "kpi") viewAdmin(); }); h += metricsHTML() + usageHTML();
   } else if (aTab === "pool" || aTab === "teams") {   // 8.12 (Nitzan): צוותים = teams + floaters, שומרים = people and numbers
@@ -2088,7 +2113,7 @@ function viewAdmin(){
     <div class="tw"><table class="shabt"><thead><tr><th style="text-align:start">שומר</th>${LED.weeks.map(w => `<th>${dm(new Date(w + "T00:00:00"))}</th>`).join("")}</tr></thead><tbody>
       ${order.map(r => `<tr><th>${esc(r.n)}</th>${LED.weeks.map(w => `<td>${(r.H.weeks[w] || []).map(k => SHAB.includes(k) ? `<b>${slotTxt(k)}</b>` : `<span>${slotTxt(k)}</span>`).join("<br>") || "·"}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details></div>`;
   }
-  view.innerHTML = h; wireAdminTabs();
+  view.innerHTML = h; wireAdminTabs(); wireOff(viewAdmin);
   view.querySelectorAll("[data-mk]").forEach(b => b.onclick = async () => { b.textContent = "יוצר…"; try { await makeLink(b.dataset.mk); } catch(e) { toast("לא נוצר"); } viewAdmin(); });
   view.querySelectorAll("[data-cpl]").forEach(b => b.onclick = () => copy(linkFor(GDOCS[b.dataset.cpl].token)));
   view.querySelectorAll("[data-see]").forEach(b => b.onclick = () => guardSheet(b.dataset.see));
@@ -2770,11 +2795,11 @@ async function viewInbox(){
       toast(a === "reject" ? "נדחה. הבקשה פתוחה שוב" : "נשלח לבוט. הסידור יתעדכן תוך כחצי דקה"); } catch(e) { toast("לא נשמר"); }
     setTimeout(() => { if (tab === "inbox") { LIN = null; viewInbox(); } }, 35000); });
 }
-const VIEWS = {home:viewHome, inbox:viewInbox, now:viewNow, week:viewWeek, mine:viewMine, ask:viewSwap, cons:viewCons, plan:viewAdmin, settings:viewSettings};   // 2.0: plan = the scheduler, only with the scheduler link
-if (ADMIN && FBC) { const tb = document.getElementById("tabs"); tb.style.gridTemplateColumns = "repeat(6,1fr)";
+const VIEWS = {home:viewHome, inbox:viewInbox, now:viewNow, week:viewWeek, mine:viewMine, ask:viewSwap, cons:viewCons, plan:viewPlan, settings:viewSettings};   // 2.0: plan = the scheduler, only with the scheduler link
+if ((ADMIN && FBC) || isCmd()) { const tb = document.getElementById("tabs"); tb.style.gridTemplateColumns = "repeat(6,1fr)";
   const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.t = "plan";
   b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l4-4 3 3 5-6"/><circle cx="18" cy="9" r="1.5"/></svg>שיבוץ`; tb.appendChild(b); }
-if (tab === "plan" && !(ADMIN && FBC)) tab = "now";
+if (tab === "plan" && !(ADMIN && FBC) && !isCmd()) tab = "now";
 if (TOKEN && FBC) loadGuard();
 // 8.12 (Nitzan): a red dot on the tab that waits for the guard: a draft to rate (סידור), constraints not submitted (אילוצים)
 const rvPending = () => !!(RV && RV.status === "open" && GDOC && me && (RV.names || []).some(n => same(n, me)) && (((GDOC.review || {})[RV.ws]) || {}).v !== RV.v);
@@ -2865,7 +2890,7 @@ function rvBanner(){
 }
 if (PILOT) { const tb = document.getElementById("tabs");
   const I = {home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>', week: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>', cons: '<svg viewBox="0 0 24 24"><path d="M5 19h4l10-10-4-4L5 15z"/></svg>', inbox: '<svg viewBox="0 0 24 24"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>', plan: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>'};
-  const T = [["home", "השבוע שלי"], ["week", "הצוות"], ["cons", "מה שונה"], ...(ADMIN && FBC ? [["inbox", "דורש החלטה"], ["plan", "שיבוץ"]] : [])];
+  const T = [["home", "השבוע שלי"], ["week", "הצוות"], ["cons", "מה שונה"], ...(ADMIN && FBC ? [["inbox", "דורש החלטה"], ["plan", "שיבוץ"]] : isCmd() ? [["plan", "שיבוץ"]] : [])];   // 13.12: commanders get שיבוץ (days off)
   tb.innerHTML = T.map(([k, l]) => `<button type="button" role="tab" data-t="${k}">${I[k]}${l}</button>`).join(""); tb.style.gridTemplateColumns = `repeat(${T.length},1fr)`;
   if (!T.some(([k]) => k === tab)) tab = "home"; if (rteam === null && me) rteam = myTeamOf(me); }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; store.set("tab", tab); if (tab === "inbox") LIN = null; render(); window.scrollTo(0,0); });
@@ -2891,7 +2916,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "ad5c41a90268";
+  const BUILD = "759c9c5a2170";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
