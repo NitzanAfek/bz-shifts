@@ -1825,12 +1825,16 @@ function metricRow(label, target, vals, fmt, ok, unit = ""){
 // well we kept the "prefer not" and the blocks.
 let kpiOpen = "";
 function sparkSVG(vals, ok){
+  // 13.12 (Nitzan: "I can't see the number itself over time"): each point carries its value above it; when points are
+  // too close, the newest one, the highest and the lowest always keep their label and the rest are thinned out.
   const vs = vals.filter(x => x.v != null); if (!vs.length) return `<p class="hint" style="margin:0">אין עדיין נתונים.</p>`;
-  const lo = Math.min(...vs.map(x => x.v)), hi = Math.max(...vs.map(x => x.v)), rg = (hi - lo) || 1, W = 300, H = 46;
-  const P = vs.map((x, i) => [W - 14 - i * (W - 28) / Math.max(1, vs.length - 1), 8 + (H - 22) * (1 - (x.v - lo) / rg)]);   // RTL: oldest on the right
+  const lo = Math.min(...vs.map(x => x.v)), hi = Math.max(...vs.map(x => x.v)), rg = (hi - lo) || 1, W = 300, H = 62;
+  const P = vs.map((x, i) => [W - 14 - i * (W - 28) / Math.max(1, vs.length - 1), 20 + (H - 36) * (1 - (x.v - lo) / rg)]);   // RTL: oldest on the right
+  const f = v => Math.round(v * 10) / 10, n = vs.length - 1, must = new Set([n, vs.findIndex(x => x.v === hi), vs.findIndex(x => x.v === lo)]), show = new Set(must);
+  let lastX = null; for (let i = n; i >= 0; i--) { const x = P[i][0]; if (must.has(i) || lastX == null || Math.abs(x - lastX) >= 26) { if (!must.has(i) && [...must].some(j => Math.abs(P[j][0] - x) < 26)) continue; show.add(i); lastX = x; } }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img"><polyline points="${P.map(p => p.map(Math.round).join(",")).join(" ")}" fill="none" stroke="var(--faint)" stroke-width="1.5"/>
-    ${P.map((p, i) => `<circle cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="4" fill="${ok(vs[i].v) ? "var(--ink)" : "var(--bad)"}"/>`).join("")}
-    <text x="${W - 4}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${vs[0].k}</text><text x="4" y="${H - 1}" font-size="10" fill="var(--muted)">${vs[vs.length - 1].k}</text></svg>`;
+    ${P.map((p, i) => `<circle cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="4" fill="${ok(vs[i].v) ? "var(--ink)" : "var(--bad)"}"><title>${vs[i].k}: ${f(vs[i].v)}</title></circle>${show.has(i) ? `<text x="${Math.round(p[0])}" y="${Math.round(p[1]) - 8}" font-size="10.5" font-weight="${i === n ? 700 : 400}" fill="${ok(vs[i].v) ? "var(--ink)" : "var(--bad)"}" text-anchor="middle">${f(vs[i].v)}</text>` : ""}`).join("")}
+    <text x="${W - 4}" y="${H - 1}" font-size="10" fill="var(--muted)" text-anchor="end">${vs[0].k}</text><text x="4" y="${H - 1}" font-size="10" fill="var(--muted)">${vs[n].k}</text></svg>`;
 }
 // 8.12 (Nitzan): who uses the app. A visit = opening the app, counted at most once an hour (field act in the guard's own doc).
 function usageHTML(){
@@ -1858,8 +1862,8 @@ function metricsHTML(){
   const lastOf = f => { for (let i = Q.length - 1; i >= 0; i--) { const v = f(Q[i]); if (v != null) return {v, w: dk(Q[i].week)}; } return null; };
   const today = days[days.length - 1] || {}, prevD = days[days.length - 2] || {};
   const cb = lastOf(w => w.cons && w.cons.b), cn = lastOf(w => w.cons && w.cons.n), ag = lastOf(w => w.against);
-  const satW = Q.slice().reverse().find(w => w.draft_score != null || w.satisfaction != null), sat = satW ? {v: satW.draft_score ?? satW.satisfaction, w: dk(satW.week)} : null,
-    satN = satW ? {v: satW.draft_score != null ? satW.draft_votes : satW.votes, a: satW.draft_score != null ? satW.draft_answers : null} : null;
+  const satW = Q.slice().reverse().find(w => w.team_score != null), sat = satW ? {v: satW.team_score, w: dk(satW.week)} : null,   // 13.12: app scores + group survey, one number
+    satN = satW ? {v: satW.team_votes, a: satW.draft_answers || null} : null;
   const sp = [S.nt, S.sat, S.off].filter(v => v != null);
   const T = [
     {k: "wa", ic: "🔌", t: "הבוט עובד?", v: today.uptime != null ? today.uptime + "%" : "·", sub: "זמן מחובר היום · יעד 99%", ok: today.uptime >= 99,
@@ -1868,23 +1872,24 @@ function metricsHTML(){
     {k: "cons", ic: "🎯", t: "כיבדנו אילוצים?", v: cb || cn ? `⛔ ${cb ? cb.v : "·"}% · ↓ ${cn ? cn.v : "·"}%` : "·", sub: `חסימות · "מעדיף שלא"${cb ? " · שבוע " + cb.w : ""}`, ok: cb && cb.v === 100 && cn && cn.v >= 85,
      note: ag ? `שובצו נגד: ${ag.v.b || 0} חסימות, ${ag.v.n || 0} "מעדיף שלא"` : "",
      rows: [["חסימות שכובדו", "100%", W(w => w.cons && w.cons.b), v => v === 100, "%"], ["\"מעדיף שלא\" שכובד", "85%", W(w => w.cons && w.cons.n), v => v >= 85, "%"], ["משמרות על חסימה", "0", W(w => w.against && w.against.b), v => v === 0, ""], ["משמרות על \"מעדיף שלא\"", "יורד", W(w => w.against && w.against.n), v => v <= 4, ""]]},
-    {k: "sat", ic: "🙂", t: "הצוות מרוצה?", v: sat ? sat.v : "·", sub: `ציון 1 עד 5 · יעד 4${sat ? " · שבוע " + sat.w : ""}`, ok: sat && sat.v >= 4, note: satN ? `${satN.v} ענו` : "עוד אין ציונים",
-     rows: [["ציון הטיוטה מהצוות", "4", W(w => w.draft_score), v => v >= 4, ""], ["סקר בקבוצה", "4", W(w => w.satisfaction), v => v >= 4, ""], ["החלפות אחרי פרסום", "5 ומטה", W(w => w.swaps), v => v <= 5, ""]]},
+    {k: "sat", ic: "🙂", t: "הצוות מרוצה?", v: sat ? sat.v : "·", sub: `ציון 1 עד 5 · יעד 5${sat ? " · שבוע " + sat.w : ""}`, ok: sat && sat.v >= 5, note: satN ? `${satN.v} ענו` : "עוד אין ציונים",
+     rows: [["ציון הצוות (באפליקציה + סקר בקבוצה)", "5", W(w => w.team_score), v => v >= 5, ""], ["החלפות אחרי פרסום", "5 ומטה", W(w => w.swaps), v => v <= 5, ""]]},
     {k: "fair", ic: "⚖️", t: "זה הוגן?", v: `לילות ${S.nt ?? "·"} · שבתות ${S.sat ?? "·"}`, sub: "הפער בצוות ב־6 שבועות · יעד עד 2", ok: sp.length && sp.every(v => v <= 2), note: S.off != null ? `ימי חופש: פער ${S.off}` : "",
-     rows: [["מנוחה פחות מ־8 שעות", "0", W(w => w.rest_lt8), v => v === 0, ""], ["משבצות ריקות", "0", W(w => w.empty), v => v === 0, ""]]}];
+     rows: [["משמרות 6/6 (משמרת, 6 שעות מנוחה, משמרת)", "0", W(w => w.six6 ?? w.rest_lt8), v => v === 0, ""], ["משמרות כפולות", "0", W(w => w.double), v => v === 0, ""], ["משבצות ריקות", "0", W(w => w.empty), v => v === 0, ""]]}];
   // what to fix, from the latest values that miss their target
   const todo = [];
   const lw = Q.filter(w => !w.draft_only).slice(-1)[0] || {};
   if (cb && cb.v < 100) todo.push(`${ag ? ag.v.b : "חלק מה"} משמרות שובצו על חסימה (שבוע ${cb.w}).`);
   if (cn && cn.v < 85) todo.push(`רק ${cn.v}% מה"מעדיף שלא" כובד (יעד 85%).`);
-  if (lw.rest_lt8 > 0) todo.push(`${lw.rest_lt8} פעמים מנוחה של פחות מ־8 שעות בין משמרות.`);
+  if ((lw.six6 ?? lw.rest_lt8) > 0) todo.push(`${lw.six6 ?? lw.rest_lt8} משמרות 6/6 בסידור (משמרת, רק 6 שעות מנוחה, ועוד משמרת).`);
+  if (lw.double > 0) todo.push(`${lw.double} משמרות כפולות בסידור.`);
   if (lw.swaps > 5) todo.push(`${lw.swaps} החלפות אחרי פרסום (יעד 5 ומטה).`);
   if (lw.empty > 0) todo.push(`${lw.empty} משבצות ריקות בסידור.`);
   if (today.outages > 0) todo.push(`${today.outages} ניתוקים של הבוט היום (יותר מדקה כל אחד).`);
   [["nt", "לילות"], ["sat", "שבתות"]].forEach(([k, t]) => { const r = S[k + "_rng"]; if (r && r.hi - r.lo > 2) todo.push(`${t} ב־6 שבועות: ${r.hiN.map(shortName).join(", ")} עם ${r.hi}, ${r.loN.map(shortName).join(", ")} עם ${r.lo}. כדאי לאזן בשיבוץ הבא.`); });
   // 8.12 (Nitzan): same quiet tiles as the scheduler's KPI row; a low number turns red; a tiny trend under the label
   const ser = f => W(f), dd2 = days.map(d => ({k: dk(d.d), v: d.uptime})), do2 = days.map(d => ({k: dk(d.d), v: d.outages}));
-  const satS = W(w => w.draft_score ?? w.satisfaction);
+  const satS = W(w => w.team_score);
   const ACC = W(w => w.accuracy), accL = lastOf(w => w.accuracy);
   const OPS = [
     {k: "wa", l: "זמן מחובר היום", v: today.uptime, u: "%", ok: v => v >= 99, s: dd2},
@@ -1893,7 +1898,7 @@ function metricsHTML(){
   const QUAL = [
     {k: "cons", l: "חסימות כובדו", v: cb && cb.v, u: "%", ok: v => v === 100, s: W(w => w.cons && w.cons.b)},
     {k: "cons", l: "\"מעדיף שלא\" כובדו", v: cn && cn.v, u: "%", ok: v => v >= 85, s: W(w => w.cons && w.cons.n)},
-    {k: "sat", l: satN ? `ציון הצוות · ${satN.v} ציונים` : "ציון הצוות", v: sat && sat.v, u: "", ok: v => v >= 4, s: satS, sub: sat ? `טיוטת ${sat.w}${satN && satN.a != null && satN.a > satN.v ? ` · ${satN.a} ענו` : ""}` : ""},
+    {k: "sat", l: satN ? `ציון הצוות · ${satN.v} ציונים` : "ציון הצוות", v: sat && sat.v, u: "", ok: v => v >= 5, s: satS, sub: sat ? `שבוע ${sat.w}${satN && satN.a != null && satN.a > satN.v ? ` · ${satN.a} ענו` : ""}` : ""},
     {k: "fair", l: "לילות לאדם ב־6 שבועות", v: S.nt_rng ? `${S.nt_rng.lo} עד ${S.nt_rng.hi}` : null, u: "", ok: () => S.nt == null || S.nt <= 2, s: null,
      sub: S.nt_rng ? `הכי הרבה: ${S.nt_rng.hiN.map(shortName).join(", ")}` : ""}];
   const K = [...OPS, ...QUAL];
@@ -2865,7 +2870,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "a5d07482c85d";
+  const BUILD = "0dec454e584c";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
