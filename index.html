@@ -1970,16 +1970,40 @@ function offHTML(){
       : `<p class="hint" style="margin:0">אף אחד לא קיבל 3 ימי חופש בשבוע ${dm(new Date(offWk + "T00:00:00"))}.</p>`}
     ${LED.complete && LED.complete[offWk] === false ? `<p class="hint" style="margin:0;font-size:12.5px">הסידור של השבוע הזה עוד לא הושלם בכל העמדות, הרשימה יכולה להשתנות.</p>` : ""}</div>`;
 }
-function wireOff(again){ view.querySelectorAll("[data-ow]").forEach(b => b.onclick = () => { offWk = b.dataset.ow; again(); }); }
+// 13.12 (Nitzan): readiness from the poll in "דיווח מיקומי עמדה" (DATA.ready, names only). Windows 11-12 and 21-22.
+function readyHTML(){
+  const R = DATA.ready || {};
+  if (!R.opts) return `<div class="card"><h3>🛡️ כוננות</h3><p class="hint" style="margin:0">הבוט מתחיל לקרוא את הסקר בקבוצת "דיווח מיקומי עמדה" מהסקר הבא שייפתח. אחרי שנתן או משה יפתחו סקר חדש, המספרים יופיעו כאן.</p></div>`;
+  const now = Date.now() / 1000, P = R.people || [], ago = ts => { const m = Math.round((now - ts) / 60); return m < 60 ? `לפני ${m} דק׳` : m < 1440 ? `לפני ${Math.round(m / 60)} שע׳` : `לפני ${Math.floor(m / 1440)} ימים`; };
+  const hhmmT = ts => new Date(ts * 1000).toTimeString().slice(0, 5), short = o => (o || "").replace(/^כוננות\s*/, "") || "הסיר הצבעה";
+  const cnt = o => P.filter(x => x.o === o).length, imm = R.imm, nI = imm ? cnt(imm) : null, low = nI != null && nI < R.min;
+  const d = new Date(), h0 = d.getHours() >= 21 || d.getHours() < 11 ? 21 : 11, ws = new Date(d); ws.setHours(h0, 0, 0, 0); if (d.getHours() < 11) ws.setDate(ws.getDate() - 1);
+  const inWin = P.filter(x => x.ts * 1000 >= ws).length, stale = P.filter(x => now - x.ts > 86400), notSince = P.filter(x => x.ts * 1000 < ws).sort((a, b) => a.ts - b.ts);
+  const ev = (R.events || []).filter(e => now - e.ts < 7200 && imm && e.a === imm).reverse();
+  return `<div class="card"><h3>🛡️ כוננות עכשיו</h3>
+    <div class="kt">${(R.opts || []).slice(0, 3).map(o => `<button type="button"><b class="${o === imm && low ? "r" : ""}">${cnt(o)}</b><span>${esc(o)}</span><i class="tdl">${o === imm ? `מינימום ${R.min}${low ? ` · חסר ${R.min - nI}` : ""}` : "&nbsp;"}</i></button>`).join("")}</div>
+    ${low ? `<div class="alert bad">⚠️ מתחת למינימום. כל בקשת יציאה מהגזרה עכשיו: לבקש להמתין.</div>` : ""}
+    ${ev.length ? `<div class="tr"><div><b>יצאו מ${esc(imm)} בשעתיים האחרונות</b></div><div class="tv"></div>${ev.map(e => `<small style="grid-column:1/-1">${hhmmT(e.ts)} · ${esc(e.n)}: ${esc(short(e.a))} ← ${esc(short(e.b))}</small>`).join("")}</div>` : ""}</div>
+  <div class="card"><h3>📋 עדכון בסקר</h3><p class="hint" style="margin:0">חלון בוקר 11:00 עד 12:00 · חלון ערב 21:00 עד 22:00</p>
+    <div class="kt"><button type="button"><b>${inWin}/${P.length}</b><span>עדכנו בחלון ה${h0 === 11 ? "בוקר" : "ערב"}</span><i class="tdl">מ־${h0}:00</i></button>
+      <button type="button"><b class="${stale.length ? "r" : ""}">${stale.length}</b><span>לא עדכנו 24 שעות</span><i class="tdl">&nbsp;</i></button>
+      <button type="button"><b class="${(R.missing || []).length ? "r" : ""}">${(R.missing || []).length}</b><span>לא רשומים בסקר</span><i class="tdl">&nbsp;</i></button></div>
+    ${notSince.length ? `<div class="tr"><div><b>לא עדכנו מאז ${h0}:00</b></div><div class="tv"></div>${notSince.map(x => `<small style="grid-column:1/-1">${esc(x.n.replace(/^~/, ""))} · ${ago(x.ts)}${now - x.ts > 86400 ? ` <b style="color:var(--bad)">24+ שעות</b>` : ""}</small>`).join("")}</div>` : ""}
+    ${(R.missing || []).length ? `<div class="tr"><div><b>לא רשומים בסקר בכלל</b></div><div class="tv"></div><small style="grid-column:1/-1">${R.missing.map(esc).join(" · ")}</small></div>` : ""}
+    <p class="hint" style="margin:0;font-size:12.5px">התראה לטלפון לנתן, משה וניצן: מתחת למינימום, אחרי 12:00 ו־22:00 על מי שלא עדכן, ועל מי שעבר 24 שעות בלי עדכון.</p></div>`;
+}
+let bTab = "ready";
+function bunkerHTML(){ return `<div class="seg" role="tablist">${[["ready", "כוננות"], ["off", "חופשים"]].map(([k, l]) => `<button type="button" role="tab" data-bt="${k}" aria-selected="${bTab === k}">${l}</button>`).join("")}</div>${bTab === "off" ? offHTML() : readyHTML()}`; }
+function wireOff(again){ view.querySelectorAll("[data-bt]").forEach(b => b.onclick = () => { bTab = b.dataset.bt; again(); }); view.querySelectorAll("[data-ow]").forEach(b => b.onclick = () => { offWk = b.dataset.ow; again(); }); }
 // commanders have no scheduler key: their "שיבוץ" tab shows only what is theirs (for now: days off)
-function viewCmd(){ view.innerHTML = `<div class="seg" role="tablist"><button type="button" role="tab" aria-selected="true">חופשים</button></div>${offHTML()}`; wireOff(viewCmd); }
+function viewCmd(){ view.innerHTML = bunkerHTML(); wireOff(viewCmd); }
 function viewPlan(){ return ADMIN && FBC ? viewAdmin() : viewCmd(); }
 function viewAdmin(){
   waBanner().then(b => { const el = document.getElementById("waban"); if (el) el.innerHTML = b; });
   if (!FBC) { view.innerHTML = `<div class="card"><h2>שיבוץ</h2><div class="alert bad">השרת עוד לא מחובר.</div></div>`; return; }
   if (aState === "idle" || aState === "loading") { view.innerHTML = `<div class="card"><p class="hint">טוען את נתוני הצוות…</p></div>`; loadAdmin(); return; }
   if (aState === "error") { view.innerHTML = `<div class="card"><div class="alert bad">אין חיבור לשרת. <button class="mebtn" id="aretry">נסה שוב</button></div></div>`; document.getElementById("aretry").onclick = () => { aState = "idle"; viewAdmin(); }; return; }
-  const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ...(ADOC.owner ? [["teams", "צוותים"], ["pool", "שומרים"], ["kpi", "מדדים"], ["off", "חופשים"]] : [])];
+  const tabs = [["team", "צוות"], ["plan", "שיבוץ"], ...(ADOC.owner ? [["teams", "צוותים"], ["pool", "שומרים"], ["kpi", "מדדים"], ["off", "בונקר"]] : [])];
   if ((["pool", "kpi", "teams", "off"].includes(aTab) && !ADOC.owner) || aTab === "sos" || aTab === "fair") aTab = "team";   // 8.12: fairness lives in צוות
   // 23.11 (Nitzan: simple, minimum scrolling): one compact strip instead of a title card
   let h = `<div id="waban"></div><div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-at="${k}" aria-selected="${aTab === k}">${l}</button>`).join("")}</div>
@@ -2030,8 +2054,8 @@ function viewAdmin(){
     const fresh3 = (DATA.flags || []).filter(f => { const ts = (DATA.alertTs || {})[f]; return ts && Date.now() / 1000 - ts < 3 * 86400; });
     if (fresh3.length) h += `<div class="card"><details><summary class="hint" style="cursor:pointer">טפסי החלפה שלא נקלטו (${fresh3.length}) · 3 ימים אחרונים</summary><ul class="hint">${fresh3.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details></div>`;
 
-  } else if (aTab === "off") {   // 13.12: days-off center
-    h += offHTML();
+  } else if (aTab === "off") {   // 13.12: mission-manager center (readiness, days off)
+    h += bunkerHTML();
   } else if (aTab === "kpi") {   // 8.12 (Nitzan): the metrics get their own tab
     loadHealth().then(ch => { if (ch && aTab === "kpi") viewAdmin(); }); h += metricsHTML() + usageHTML();
   } else if (aTab === "pool" || aTab === "teams") {   // 8.12 (Nitzan): צוותים = teams + floaters, שומרים = people and numbers
@@ -2916,7 +2940,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "759c9c5a2170";
+  const BUILD = "50c4fb9e1e3f";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
