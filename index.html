@@ -1875,16 +1875,14 @@ function metricsHTML(){
     {k: "sat", ic: "🙂", t: "הצוות מרוצה?", v: sat ? sat.v : "·", sub: `ציון 1 עד 5 · יעד 5${sat ? " · שבוע " + sat.w : ""}`, ok: sat && sat.v >= 5, note: satN ? `${satN.v} ענו` : "עוד אין ציונים",
      rows: [["ציון הצוות (באפליקציה + סקר בקבוצה)", "5", W(w => w.team_score), v => v >= 5, ""], ["החלפות אחרי פרסום", "5 ומטה", W(w => w.swaps), v => v <= 5, ""]]},
     {k: "fair", ic: "⚖️", t: "זה הוגן?", v: `לילות ${S.nt ?? "·"} · שבתות ${S.sat ?? "·"}`, sub: "הפער בצוות ב־6 שבועות · יעד עד 2", ok: sp.length && sp.every(v => v <= 2), note: S.off != null ? `ימי חופש: פער ${S.off}` : "",
-     rows: [["משמרות 6/6 (משמרת, 6 שעות מנוחה, משמרת)", "0", W(w => w.six6 ?? w.rest_lt8), v => v === 0, ""], ["משמרות כפולות", "0", W(w => w.double), v => v === 0, ""], ["משבצות ריקות", "0", W(w => w.empty), v => v === 0, ""]]}];
+     rows: [["משמרות 6/6 בצוות שלך, בסידור שפורסם", "0", W(w => w.six6), v => v === 0, ""], ["משמרות 6/6 בכל הבונקר, בסידור שפורסם", "·", W(w => w.six6_all), () => true, ""]]}];
   // what to fix, from the latest values that miss their target
   const todo = [];
   const lw = Q.filter(w => !w.draft_only).slice(-1)[0] || {};
   if (cb && cb.v < 100) todo.push(`${ag ? ag.v.b : "חלק מה"} משמרות שובצו על חסימה (שבוע ${cb.w}).`);
   if (cn && cn.v < 85) todo.push(`רק ${cn.v}% מה"מעדיף שלא" כובד (יעד 85%).`);
-  if ((lw.six6 ?? lw.rest_lt8) > 0) todo.push(`${lw.six6 ?? lw.rest_lt8} משמרות 6/6 בסידור (משמרת, רק 6 שעות מנוחה, ועוד משמרת).`);
-  if (lw.double > 0) todo.push(`${lw.double} משמרות כפולות בסידור.`);
+  if (lw.six6 > 0) todo.push(`${lw.six6} משמרות 6/6 בצוות בסידור של ${dk(lw.week)} (משמרת, רק 6 שעות מנוחה, ועוד משמרת).`);
   if (lw.swaps > 5) todo.push(`${lw.swaps} החלפות אחרי פרסום (יעד 5 ומטה).`);
-  if (lw.empty > 0) todo.push(`${lw.empty} משבצות ריקות בסידור.`);
   if (today.outages > 0) todo.push(`${today.outages} ניתוקים של הבוט היום (יותר מדקה כל אחד).`);
   [["nt", "לילות"], ["sat", "שבתות"]].forEach(([k, t]) => { const r = S[k + "_rng"]; if (r && r.hi - r.lo > 2) todo.push(`${t} ב־6 שבועות: ${r.hiN.map(shortName).join(", ")} עם ${r.hi}, ${r.loN.map(shortName).join(", ")} עם ${r.lo}. כדאי לאזן בשיבוץ הבא.`); });
   // 8.12 (Nitzan): same quiet tiles as the scheduler's KPI row; a low number turns red; a tiny trend under the label
@@ -2870,7 +2868,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "0dec454e584c";
+  const BUILD = "6c535111b3f3";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
