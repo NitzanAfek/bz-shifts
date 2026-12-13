@@ -1863,8 +1863,8 @@ function metricsHTML(){
   const sp = [S.nt, S.sat, S.off].filter(v => v != null);
   const T = [
     {k: "wa", ic: "🔌", t: "הבוט עובד?", v: today.uptime != null ? today.uptime + "%" : "·", sub: "זמן מחובר היום · יעד 99%", ok: today.uptime >= 99,
-     note: today.outages != null ? `${today.outages} ניתוקים קצרים היום` : "",
-     rows: [["זמן מחובר", "99%", days.map(d => ({k: dk(d.d), v: d.uptime})), v => v >= 99, "%"], ["ניתוקים ביום", "0", days.map(d => ({k: dk(d.d), v: d.outages})), v => v === 0, ""], ["החלפות שנקלטו תוך 10 דק׳", "99%", W(w => w.accuracy), v => v >= 99, "%"]]},
+     note: today.outages != null ? `${today.outages} ניתוקים של יותר מדקה היום${today.reconnects ? ` · ${today.reconnects} חידושי חיבור שגרתיים (כ־7 שניות, בלי הודעות שאבדו)` : ""}` : "",
+     rows: [["זמן מחובר", "99%", days.map(d => ({k: dk(d.d), v: d.uptime})), v => v >= 99, "%"], ["ניתוקים של יותר מדקה", "0", days.map(d => ({k: dk(d.d), v: d.outages})), v => v === 0, ""], ["החלפות שנקלטו תוך 10 דק׳", "99%", W(w => w.accuracy), v => v >= 99, "%"]]},
     {k: "cons", ic: "🎯", t: "כיבדנו אילוצים?", v: cb || cn ? `⛔ ${cb ? cb.v : "·"}% · ↓ ${cn ? cn.v : "·"}%` : "·", sub: `חסימות · "מעדיף שלא"${cb ? " · שבוע " + cb.w : ""}`, ok: cb && cb.v === 100 && cn && cn.v >= 85,
      note: ag ? `שובצו נגד: ${ag.v.b || 0} חסימות, ${ag.v.n || 0} "מעדיף שלא"` : "",
      rows: [["חסימות שכובדו", "100%", W(w => w.cons && w.cons.b), v => v === 100, "%"], ["\"מעדיף שלא\" שכובד", "85%", W(w => w.cons && w.cons.n), v => v >= 85, "%"], ["משמרות על חסימה", "0", W(w => w.against && w.against.b), v => v === 0, ""], ["משמרות על \"מעדיף שלא\"", "יורד", W(w => w.against && w.against.n), v => v <= 4, ""]]},
@@ -1880,7 +1880,7 @@ function metricsHTML(){
   if (lw.rest_lt8 > 0) todo.push(`${lw.rest_lt8} פעמים מנוחה של פחות מ־8 שעות בין משמרות.`);
   if (lw.swaps > 5) todo.push(`${lw.swaps} החלפות אחרי פרסום (יעד 5 ומטה).`);
   if (lw.empty > 0) todo.push(`${lw.empty} משבצות ריקות בסידור.`);
-  if (today.outages > 0) todo.push(`${today.outages} ניתוקים קצרים של הבוט היום.`);
+  if (today.outages > 0) todo.push(`${today.outages} ניתוקים של הבוט היום (יותר מדקה כל אחד).`);
   [["nt", "לילות"], ["sat", "שבתות"]].forEach(([k, t]) => { const r = S[k + "_rng"]; if (r && r.hi - r.lo > 2) todo.push(`${t} ב־6 שבועות: ${r.hiN.map(shortName).join(", ")} עם ${r.hi}, ${r.loN.map(shortName).join(", ")} עם ${r.lo}. כדאי לאזן בשיבוץ הבא.`); });
   // 8.12 (Nitzan): same quiet tiles as the scheduler's KPI row; a low number turns red; a tiny trend under the label
   const ser = f => W(f), dd2 = days.map(d => ({k: dk(d.d), v: d.uptime})), do2 = days.map(d => ({k: dk(d.d), v: d.outages}));
@@ -1888,7 +1888,7 @@ function metricsHTML(){
   const ACC = W(w => w.accuracy), accL = lastOf(w => w.accuracy);
   const OPS = [
     {k: "wa", l: "זמן מחובר היום", v: today.uptime, u: "%", ok: v => v >= 99, s: dd2},
-    {k: "wa", l: "ניתוקים היום", v: today.outages, u: "", ok: v => v === 0, s: do2},
+    {k: "wa", l: "ניתוקים מעל דקה היום", v: today.outages, u: "", ok: v => v === 0, s: do2},
     {k: "wa", l: "החלפות שנקלטו תוך 10 דק׳", v: accL && accL.v, u: "%", ok: v => v >= 99, s: ACC}];
   const QUAL = [
     {k: "cons", l: "חסימות כובדו", v: cb && cb.v, u: "%", ok: v => v === 100, s: W(w => w.cons && w.cons.b)},
@@ -2865,7 +2865,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "7d5323726354";
+  const BUILD = "a5d07482c85d";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
