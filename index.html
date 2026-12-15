@@ -1659,6 +1659,8 @@ function schedule(ws, post, people, opt){
   const N = people.length, idx = Object.fromEntries(people.map((p, i) => [p.n, i]));
   people.forEach(p => { const soft = Object.values(p.cells).filter(v => v === 1 || v === 2).length; p.w = Math.min(1, 6 / Math.max(1, soft)); });
   const core = people.filter(p => p.kind === "core");
+  { const nc = core.filter(p => p.prof.nightPref !== 1), hm = nc.reduce((a, p) => a + (p.led.nt || 0), 0) / Math.max(1, nc.length);
+    core.forEach(p => p.owesN = Math.round(hm - (p.led.nt || 0))); }   // 15.12: nights behind the team, from the published history
   const q = core.slice().sort((a, b) => (a.led.last3 - b.led.last3) || (b.led.sh - a.led.sh));   // longest since 3 days off first
   q.forEach((p, r) => { p.qRank = core.length > 1 ? r / (core.length - 1) : 0; p.qPos = r; });
   // 7.12 (Nitzan): spare capacity (e.g. a full floater: 30 places for 28 shifts) = that many regulars get a 3rd day off,
@@ -1711,13 +1713,17 @@ function schedule(ws, post, people, opt){
       // 7.12 (Nitzan): who got 3 days off takes the shifts the rest of the team marked "prefer not", before anyone else is broken
       if (p.kind === "core" && x.cnt <= 4) x.sl.forEach(s2 => { const k2 = s2.d + "-" + s2.s; cost -= 2 * people.filter((q, j) => j !== pi && (q.cells[k2] || 0) === 2).length; });
       // 7.12: spread nights evenly this week (convex: 2+2+1 beats 3+1+1), unless he asked for nights
-      if (p.prof.nightPref !== 1) cost += 6 * x.nt * x.nt;
+      // 15.12 (Nitzan: Yosef had the fewest nights and Shabbats, the week must balance it): a guard 2+ nights behind the
+      // team's history gets his first night outside the convex spread, so "prefer not" no longer beats the history
+      if (p.prof.nightPref !== 1) { const fr = p.owesN >= 2 ? 1 : 0; cost += 6 * Math.max(0, x.nt - fr) ** 2; }
     });
-    [["nt", 2], ["fri", 2], ["sat", 2]].forEach(([k, Wt]) => {
+    // 15.12 (Nitzan): history pulls BOTH ways. Above the team average costs (volunteered Shabbats forgiven), below it costs
+    // too, so the guard who is behind gets the night or Shabbat. 5 points a unit: more than a "prefer not" (3), never a block.
+    [["nt", 5], ["fri", 2], ["sat", 5]].forEach(([k, Wt]) => {
       const grp = people.map((p, i) => [p, i]).filter(([p]) => p.kind === "core" && !(k === "nt" && p.prof.nightPref === 1));
       if (!grp.length) return;
-      const tot = grp.map(([p, i]) => (p.led[k] || 0) + st[i][k] - (k === "sat" ? st[i].vol : 0)); const m = tot.reduce((a, b) => a + b, 0) / tot.length;
-      cost += Wt * tot.reduce((a, t) => a + Math.max(0, t - m), 0);   // 2 points for every night, Friday or Shabbat above the team average
+      const full = grp.map(([p, i]) => (p.led[k] || 0) + st[i][k]), m = full.reduce((a, b) => a + b, 0) / full.length;
+      cost += Wt * grp.reduce((a, [, i], j) => a + Math.max(0, full[j] - (k === "sat" ? st[i].vol : 0) - m) + Math.max(0, m - full[j]), 0);
     });
     return {cost: hard * 1000 + cost, hard, short, flags, st};
   }
@@ -2271,11 +2277,12 @@ function viewAdmin(){
       const allLocked = Object.keys(locks).length >= 28, L2 = allLocked ? {} : locks, cands = [];
       [[{}, 5], [{not: 10, pref: 4}, 6], [{not: 6, pref: 3}, 4], [{not: 3, pref: 1}, 3]].forEach(([w, n]) => { for (let t = 0; t < n; t++) cands.push(schedule(ws, post, ppl.map(p => Object.assign({}, p)), {locks: L2, w})); });
       const ok = cands.filter(r => !r.kpi.hard), meas = r => { const notA = r.out.reduce((a, pi, i) => a + (pi >= 0 && (r.people[pi].cells[Math.floor(i / 4) + "-" + i % 4] || 0) === 2 ? 1 : 0), 0);
-        const prefA = r.people.reduce((a, p) => a + p.got.length, 0), nts = r.people.filter(p => p.kind === "core").map(p => p.nt); return {notA, prefA, spread: Math.max(...nts) - Math.min(...nts), ntMax: Math.max(...r.people.map(p => p.nt))}; };
+        const prefA = r.people.reduce((a, p) => a + p.got.length, 0), hl = (p, k) => (((ppl.find(q => q.n === p.n) || {}).led || {})[k] || 0), nts = r.people.filter(p => p.kind === "core").map(p => p.nt + hl(p, "nt")), sts = r.people.filter(p => p.kind === "core").map(p => p.sat + hl(p, "sat"));
+        return {notA, prefA, spread: (Math.max(...nts) - Math.min(...nts)) + (Math.max(...sts) - Math.min(...sts)), ntMax: Math.max(...r.people.map(p => p.nt))}; };   // 15.12: spread of nights + Shabbats over the whole history, this week included
       ok.forEach(r => r.m = meas(r));
       const pick = f => ok.slice().sort(f)[0], A = pick((a, b) => (b.m.prefA - a.m.prefA) || (a.m.notA - b.m.notA)), B = pick((a, b) => (a.m.spread - b.m.spread) || ((b.m.prefA - 2 * b.m.notA) - (a.m.prefA - 2 * a.m.notA))),
         C = ok.slice().sort((a, b) => a.cost - b.cost).find(r => r !== A && r !== B && r.out.join() !== A.out.join() && r.out.join() !== B.out.join()) || pick((a, b) => a.cost - b.cost);
-      ALTS = [["מקסימום בקשות", A], ["לילות שווים", B], ["מאוזן (ברירת מחדל)", C]].filter(([, r]) => r).map(([t, r]) => { r.pool = pool; return [t, r]; });
+      ALTS = [["מקסימום בקשות", A], ["הוגנות לאורך זמן", B], ["מאוזן (ברירת מחדל)", C]].filter(([, r]) => r).map(([t, r]) => { r.pool = pool; return [t, r]; });
       drawAlts(allLocked); if (altB) altB.textContent = "⚖ 3 חלופות";
   }
 }
@@ -2940,7 +2947,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "50c4fb9e1e3f";
+  const BUILD = "a88ccf422bc5";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
