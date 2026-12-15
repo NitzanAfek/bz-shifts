@@ -2411,7 +2411,7 @@ function flowHTML(ws, core){
     ["אילוצים", now >= op, now < op ? `נפתחים ${when(op)}` : `הגישו ${subN} מתוך ${core.length}. תזכורת: לשונית צוות`],
     ["נעילה", now >= lk, `ננעלים ${when(lk)}. מי שלא הגיש: לפי השבוע הקודם שלו`],
     ["טיוטה", hasDraft, `לחץ "בנה טיוטה" או "3 חלופות" למטה`],
-    ["בדיקה", !!live, `שלח לצוות לבדיקה (24 שעות), מתחת לטיוטה`],
+    ["בדיקה", !!live, `שלח לצוות לבדיקה (12 שעות), מתחת לטיוטה`],
     ["פרסום", !!(live && R.status === "published"), live ? `ענו ${rvAnswers(Object.assign({ws: k}, R)).filter(x => x.a).length}. תקן לפי ההערות ופרסם` : ""],
     ["רשמי", official, `מחכים לסידור הרשמי של נתן. החלפות: בקבוצת החלפת משמרת`]];
   const cur = st.findIndex(x => !x[1]);
@@ -2546,7 +2546,7 @@ function reviewLead(d, el){
   const box = document.createElement("div"); box.className = "card";
   if (!R0 || R0.status === "closed" || R0.status === "published" && !same) {
     box.innerHTML = `<h3>📝 בדיקה של הצוות לפני פרסום</h3><p class="hint" style="margin:0 0 8px">כל מי שבטיוטה מקבל התראה, נותן ציון 1 עד 5, יכול לכתוב הערה ולסמן ✋ על משמרת שלו. ההערות גלויות רק לך.</p>
-      <button type="button" class="btn pri" id="rvsend" style="width:100%">שלח לצוות לבדיקה (24 שעות)</button>
+      <button type="button" class="btn pri" id="rvsend" style="width:100%">שלח לצוות לבדיקה (12 שעות)</button>
       <button type="button" class="btn sec" id="rvtest" style="width:100%;margin-top:6px">🧪 ניסיון: שלח רק אליי</button>`;
   } else {
     const R = Object.assign({ws: d.ws}, R0), A = rvAnswers(R), got = A.filter(x => x.a), scd = got.filter(x => x.a.score), avg = scd.length ? (scd.reduce((s, x) => s + x.a.score, 0) / scd.length).toFixed(1) : "·";
@@ -2561,12 +2561,12 @@ function reviewLead(d, el){
   }
   el.appendChild(box);
   const send = box.querySelector("#rvsend"); if (send) send.onclick = () => { const now = new Date(), prev = (ADOC.review || {})[d.ws];
-    ADOC.review = ADOC.review || {}; ADOC.review[d.ws] = {v: (prev ? prev.v : 0) + 1, post: d.post, names: d.names, out: d.out, why: rvWhy(d), sentAt: now.toISOString(), due: new Date(+now + 24 * 36e5).toISOString(), status: "open"};
+    ADOC.review = ADOC.review || {}; ADOC.review[d.ws] = {v: (prev ? prev.v : 0) + 1, post: d.post, names: d.names, out: d.out, why: rvWhy(d), sentAt: now.toISOString(), due: new Date(+now + 12 * 36e5).toISOString(), status: "open"};
     const L = (ADOC.locks = ADOC.locks || {})[d.ws] = Object.assign({}, (ADOC.locks || {})[d.ws] || {});   // what the team sees cannot move under them
     d.out.forEach((pi, i) => { if (pi >= 0) L[Math.floor(i / 4) + "-" + (i % 4)] = d.names[pi]; });
     saveAdmin(); toast("נשלח. כל אחד יקבל התראה בדקות הקרובות"); drawDraft(); };
   const tst = box.querySelector("#rvtest"); if (tst) tst.onclick = () => { const now = new Date(), prev = (ADOC.review || {})[d.ws], mine = (DIR.people.find(p => p.n === TEAM_LABEL) || {}).n || me;
-    ADOC.review = ADOC.review || {}; ADOC.review[d.ws] = {v: (prev ? prev.v : 0) + 1, post: d.post, names: [mine], out: d.out, why: rvWhy(d), sentAt: now.toISOString(), due: new Date(+now + 24 * 36e5).toISOString(), status: "open", test: true};
+    ADOC.review = ADOC.review || {}; ADOC.review[d.ws] = {v: (prev ? prev.v : 0) + 1, post: d.post, names: [mine], out: d.out, why: rvWhy(d), sentAt: now.toISOString(), due: new Date(+now + 12 * 36e5).toISOString(), status: "open", test: true};
     saveAdmin(); toast("נשלח רק אליך. ההתראה תגיע בדקה הקרובה"); drawDraft(); };
   const end = box.querySelector("#rvend"); if (end) end.onclick = () => { ADOC.review[d.ws].status = "closed"; saveAdmin(); toast("הניסיון הסתיים"); drawDraft(); };
   const ref = box.querySelector("#rvref"); if (ref) ref.onclick = async () => { const toks = Object.keys(ADOC.guards || {}), got = await fsMany(toks.map(t => "guards/" + t));
@@ -2948,7 +2948,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "e998c7f63b0b";
+  const BUILD = "2d00fe33ba5a";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
