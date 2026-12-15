@@ -672,7 +672,7 @@ function viewMine(){
   // 2. my week in one line
   const curLeft = list.some(x => +x.base === +W0), focus = curLeft || !WEEKS.next ? WEEKS.cur : WEEKS.next;
   const fl = all.filter(x => +x.base === +focus.base), offDays = DAYN.filter((d, i) => !fl.some(x => x.day === i));
-  const nN = fl.filter(x => x.s === 3).length, nS = fl.filter(x => (x.day === 5 && x.s >= 2) || (x.day === 6 && x.s <= 2)).length;
+  const nN = fl.filter(x => x.s === 3).length, nS = fl.filter(x => (x.day === 5 && x.s >= 1) || (x.day === 6 && x.s <= 1)).length;
   h += `<div class="card"><h3>${+focus.base === +W0 ? "השבוע" : "השבוע הבא"} שלך · ${dm(focus.base)} עד ${dm(addDays(focus.base, 6))}</h3>
     <div class="stats s4"><div><b>${fl.length}</b><span>משמרות</span></div><div><b>${nN}</b><span>לילות</span></div><div><b>${nS}</b><span>שבת</span></div><div><b>${offDays.length}</b><span>ימי חופש</span></div></div>
     ${offDays.length ? `<p class="hint">חופש: ${offDays.join(", ")}</p>` : ""}</div>`;
@@ -1103,7 +1103,8 @@ function ledgerOf(n){
 // Shabbat history (Eliran, 22.11): "every roster I put all the old ones side by side and saw who did Shabbat when".
 // The heavy slots are Friday evening and night and Saturday morning and noon. Per guard: which of them he did in each
 // published week, and how many weeks ago he last did any (counted back from week ws).
-const SHAB = ["5-2", "5-3", "6-0", "6-1"], WKND = ["5-0", "5-1", "5-2", "5-3", "6-0", "6-1", "6-2", "6-3"];
+const SHAB = ["5-1", "5-2", "5-3", "6-0", "6-1"],   // 15.12 (Nitzan): Shabbat = Friday noon to Saturday noon
+      WKND = ["5-0", "5-1", "5-2", "5-3", "6-0", "6-1", "6-2", "6-3"];
 const slotTxt = k => { const [d, s] = k.split("-"); return (d === "5" ? "ו׳ " : "ש׳ ") + SH[+s]; };
 function shabHist(n, ws){
   const rows = LED.people[canonN(n)] || {}, out = {weeks: {}, ago: null, agoSlot: {}};
@@ -1358,7 +1359,7 @@ function mineExtras(){
   let h = "";
   if (LED.weeks.length) h += `<div class="card"><h3>ספר ההוגנות שלי · ${LED.weeks.length} שבועות, לפי הסידור שפורסם</h3>
     <div class="stats s4"><div><b>${L.sh}</b><span>משמרות<br>צוות: ${avg("sh").toFixed(1)}</span></div><div><b>${L.nt}</b><span>לילות<br>צוות: ${avg("nt").toFixed(1)}</span></div><div><b>${L.fri}</b><span>שישי<br>צוות: ${avg("fri").toFixed(1)}</span></div><div><b>${L.sat}</b><span>שבת<br>צוות: ${avg("sat").toFixed(1)}</span></div></div>
-    <p class="hint">שבת = משישי ערב עד שבת ערב. "צוות" = ממוצע הצוות הקבוע של אלירן. נספר מה שקיבלת בסידור, גם אם החלפת אחר כך.</p></div>`;
+    <p class="hint">שבת = משישי צהריים עד שבת צהריים. "צוות" = ממוצע הצוות הקבוע של אלירן. נספר מה שקיבלת בסידור, גם אם החלפת אחר כך.</p></div>`;
   if (FBC && !TOKEN && canVerify()) h += `<p class="hint">כדי לשמור אילוצים ולקבל התראות: ⚙ הגדרות ← אמת אותי בוואטסאפ.</p>`;
   return h;
 }
@@ -1688,7 +1689,7 @@ function schedule(ws, post, people, opt){
         if (p.shab.ago === 1) cost += 6; else if (p.shab.ago === 2) cost += 3;
         if (p.shab.agoSlot[sk] === 1) cost += 4; }
       if (shab && v === 1) x.vol++;   // volunteered (marked "prefer"): not counted against him in fairness
-      x.days.add(sl.d); x.cnt++; x.sl.push(sl); if (sl.s === 3) x.nt++; if (sl.d === 5) x.fri++; if ((sl.d === 5 && sl.s >= 2) || (sl.d === 6 && sl.s <= 2)) x.sat++; });
+      x.days.add(sl.d); x.cnt++; x.sl.push(sl); if (sl.s === 3) x.nt++; if (sl.d === 5) x.fri++; if ((sl.d === 5 && sl.s >= 1) || (sl.d === 6 && sl.s <= 1)) x.sat++; });
     people.forEach((p, pi) => { const x = st[pi];
       if (x.cnt > p.cap) { hard += 1000 * (x.cnt - p.cap); flags.push(`${p.n}: ${x.cnt} משמרות, מעל ${p.cap}`); }   // never traded for a filled slot
       // 7.12 (Nitzan): a floater sent to the team for the full week gets his 5. The team's regulars give up the extra days instead.
@@ -2947,7 +2948,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "a88ccf422bc5";
+  const BUILD = "e998c7f63b0b";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
