@@ -1694,6 +1694,11 @@ function schedule(ws, post, people, opt){
       if (x.cnt > p.cap) { hard += 1000 * (x.cnt - p.cap); flags.push(`${p.n}: ${x.cnt} משמרות, מעל ${p.cap}`); }   // never traded for a filled slot
       // 7.12 (Nitzan): a floater sent to the team for the full week gets his 5. The team's regulars give up the extra days instead.
       if (p.kind === "floater" && p.full && x.cnt < p.cap) { cost += 60 * (p.cap - x.cnt); flags.push(`${p.n}: מתגבר מלא עם ${x.cnt} משמרות בלבד`); }
+      // 16.12 (Nitzan, iron rule): a floater sent for half a week (3-4 days) gets a real day off inside those days:
+      // no shift that day and no night the evening before (a night of day d ends at 07:00 on d+1)
+      if (p.kind === "floater" && x.cnt) { const av = [0, 1, 2, 3, 4, 5, 6].filter(d => [0, 1, 2, 3].some(s => (p.cells[d + "-" + s] || 0) !== 3));
+        const busy = new Set(x.sl.flatMap(s => s.s === 3 ? [s.d, s.d + 1] : [s.d]));
+        if (av.length >= 3 && av.length <= 4 && !av.some(d => !busy.has(d))) { hard++; flags.push(`${p.n}: מתגבר לחצי שבוע בלי יום חופש אמיתי`); } }
       const mN = (p.rules || {}).maxN != null ? p.rules.maxN : p.prof.maxN;   // a lead's rule wins over the guard's own setting
       if (mN != null && x.nt > mN) cost += ((p.rules || {}).maxN != null ? 50 : 3) * (x.nt - mN);   // nights over his own maximum = like "prefer not"
       // 3.12 (Yossi): fairness catches up on nights over several weeks, never 3 nights in one week. Only a guard who marked a night as "prefer" can get a 3rd.
@@ -2948,7 +2953,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "2d00fe33ba5a";
+  const BUILD = "6ce66dbc9d2a";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
