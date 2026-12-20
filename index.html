@@ -1068,16 +1068,16 @@ const teamOfName = n => (dirOf(n) || {}).team || "";
 const sundayOnOrAfter = d => addDays(d, (7 - d.getDay()) % 7);
 const iso = d => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
 // The window opens Wednesday 20:00 (Nitzan, 23.11): after the locked week's roster is published, so a guard never
-// fills two weeks at once. Wednesday 20:00 -> Sunday 20:00.
+// fills two weeks at once. Wednesday 20:00 -> Tuesday 20:00 (21.12).
 const openAt = ws => { const t = addDays(ws, -11); return new Date(t.getFullYear(), t.getMonth(), t.getDate(), 20, 0); };
 const consOpen = ws => new Date() >= openAt(ws);
-const lockAt = ws => { const t = addDays(ws, -7); return new Date(t.getFullYear(), t.getMonth(), t.getDate(), 20, 0); };   // Sunday 20:00 the week before (Nitzan, 20.11)
-function planWeeks(){   // one open week (Nitzan, 21.11): the next week whose Sunday-20:00 lock has not passed
+const lockAt = ws => { const t = addDays(ws, -5); return new Date(t.getFullYear(), t.getMonth(), t.getDate(), 20, 0); };   // Tuesday 20:00 before the week (Nitzan, 21.12; was Sunday 20:00, moved after Eliran's feedback)
+function planWeeks(){   // one open week (Nitzan, 21.11): the next week whose Tuesday-20:00 lock has not passed
   let w = sundayOnOrAfter(addDays(new Date(), 1));
   while (new Date() >= lockAt(w)) w = addDays(w, 7);
   return [w];
 }
-// The lead's weeks (23.11): after Sunday 20:00 the guards fill the NEXT week, but the lead is still building the week
+// The lead's weeks (23.11): after the Tuesday 20:00 lock the guards fill the NEXT week, but the lead is still building the week
 // that just locked. The scheduler shows that week first, and the open week second.
 function adminWeeks(){
   const open = planWeeks()[0], locked = addDays(open, -7);
@@ -2955,7 +2955,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "31473389ac88";
+  const BUILD = "ef79785dbfd5";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
