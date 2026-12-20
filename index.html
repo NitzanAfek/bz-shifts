@@ -1506,7 +1506,7 @@ function verifySheet(name){
     try { await fsSet("guards/" + tok, {name, state: "pending", created: new Date().toISOString()});
       await fsSet("reqs/" + rnd(20), {name, enc: await encForBot(tok), at: new Date().toISOString()}); }
     catch(e) { draw(`<div class="alert bad">אין חיבור לשרת. נסה שוב בעוד רגע.</div>`); return; }
-    store.set("kp", {name, t: tok}); poll(tok);
+    store.set("kp", {name, t: tok, at: Date.now()}); poll(tok);
   }
   function codeForm(tok, wrong){
     draw(`<p class="hint">שלחנו קוד בן 6 ספרות לוואטסאפ שלך (מניצן). הקלד אותו כאן:</p>${wrong ? `<div class="alert bad">הקוד לא נכון. נסה שוב.</div>` : ""}
@@ -1545,7 +1545,9 @@ function verifySheet(name){
     }
   }
   const kp = store.get("kp", null);
-  if (kp && kp.name === name) poll(kp.t); else begin();
+  // 20.12 (Shahar): a request stuck in "pending" since 25.11 was resumed forever and no new code was ever asked for.
+  // Resume only a request from the last 30 minutes (the code lifetime); anything older starts a fresh request.
+  if (kp && kp.name === name && kp.at && Date.now() - kp.at < 30 * 60e3) poll(kp.t); else begin();
 }
 
 // ---- push: this phone gets notifications for this guard ----
@@ -2953,7 +2955,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "6ce66dbc9d2a";
+  const BUILD = "31473389ac88";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
