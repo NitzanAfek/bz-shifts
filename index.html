@@ -1251,7 +1251,7 @@ function consRules(cells, B){
 // Same data as before (0 = can, 1 = want, 2 = rather not, 3 = can't); only the screen changes:
 // nothing is "empty" (✓ = can), one question per step, and the quota is shown as "left" and cannot be passed.
 const CONS_V2 = () => false;   // 21.12: 3-step screen rejected by Nitzan
-const ADISH = () => me === "ניצן";   // 21.12: same marks as always, empty cell is labelled "אדיש" (testing on Nitzan first)
+const ADISH = () => true;   // 21.12: same marks as always, empty cell is labelled "אדיש" (Nitzan approved for everyone)
 let consStep = 1, v2help = false;
 const V2 = {1: {v: 3, ic: "⛔", t: "לא יכול", q: "מה אי אפשר בשום אופן?"}, 2: {v: 2, ic: "👎", t: "עדיף שלא", q: "מה קשה לך?"}, 3: {v: 1, ic: "👍", t: "רוצה", q: "אילו משמרות אתה רוצה?"}};
 const V2ICON = ["✓", "👍", "👎", "⛔"];
@@ -3051,7 +3051,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "7da1efe8884a";
+  const BUILD = "206fe03dd409";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
