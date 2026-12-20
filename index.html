@@ -278,6 +278,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
 .v2new{background:var(--accbg);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}.v2new ol{margin:6px 0 8px;padding-inline-start:20px}.v2new li{margin-bottom:3px}
 .v2sum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.v2sum span{font-size:13.5px;padding:3px 9px;border-radius:999px}.v2sum .y{background:var(--goodbg);color:var(--good)}.v2sum .x{background:var(--badbg);color:var(--bad);font-weight:700}
 .v2help{margin-top:8px;background:var(--soft);border-radius:10px;padding:10px;font-size:14px}.v2help table{border-collapse:collapse;width:100%}.v2help td{padding:4px 6px;vertical-align:top}
+.tg .adish{font-size:11.5px;font-weight:500;color:var(--faint)}
 .rules{border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:14.5px;line-height:1.5}.rules ul{margin:6px 0;padding-inline-start:18px}.rules li{margin-bottom:5px}.rules.bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}.rules.ok{background:var(--goodbg);color:var(--good)}.rules.ok ul{list-style:none;padding:0}
 #csub:disabled{opacity:.45;cursor:not-allowed}
 @keyframes mflash{0%{transform:scale(1.03)}100%{transform:scale(1)}}.meter.flash{animation:mflash .35s ease-out}
@@ -1186,15 +1187,15 @@ function saveGuard(){
 let consTab = store.get("consTab", "w0");
 let brush = store.get("brush", 3);   // what a tap marks: 1 prefer, 2 prefer not, 3 blocked
 function gridHTML(cells, ws, opts){
-  let h = `<div class="stick">${opts && opts.meter || ""}<div class="brush" role="radiogroup" aria-label="מה לסמן">${[[3, "⛔ חסום"], [2, "↓ מעדיף שלא"], [1, "↑ מעדיף"]].map(([v, l]) => `<button type="button" role="radio" class="st${v}" data-brush="${v}" aria-checked="${brush === v}">${l}</button>`).join("")}</div></div>
+  let h = `<div class="stick">${opts && opts.meter || ""}<div class="brush" role="radiogroup" aria-label="מה לסמן">${[[3, "⛔ חסום"], [2, "↓ מעדיף שלא"], [1, "↑ מעדיף"]].concat(opts && opts.adish ? [[0, "אדיש"]] : []).map(([v, l]) => `<button type="button" role="radio" class="st${v}" data-brush="${v}" aria-checked="${brush === v}">${l}</button>`).join("")}</div></div>
     <div class="grid7 g2"><span></span>${SH.map((s, i) => `<button type="button" class="h colb" data-col="${i}" aria-label="סמן את כל משמרות ה${s} בשבוע">${s}</button>`).join("")}`;
   for (let d = 0; d < 7; d++) {
     const day = cells[d + "-all"] || 0, dpend = opts && opts.pend && opts.pend.includes(d + "-all");
     h += `<button type="button" class="dn dayb${day ? " day" + day : ""}" data-day="${d}" aria-label="${DAYN[d]}: ${day === 3 ? "חייב חופש" : day === 2 ? "מבקש חופש" : "לחץ לסימון חופש"}">${ws ? `${DAYN[d]} <b>${dm(addDays(ws, d))}</b>` : DAYN[d]}${day === 2 ? "<span>🌴 מבקש חופש</span>" : day === 3 ? `<span>⛔ חייב חופש${dpend ? " · ממתין" : ""}</span>` : !ws && d >= 5 ? "<span>סבב</span>" : ""}</button>`;
     for (let s = 0; s < 4; s++) { const k = d + "-" + s, v = day || cells[k] || 0, fixed = opts && opts.fixed && opts.fixed[k], pend = opts && opts.pend && opts.pend.includes(k);
-      h += `<button type="button" class="tg st${v}${day ? " dayc" : ""}" data-g="${k}" aria-label="${DAYN[d]} ${SH[s]}: ${STATE_TXT[v]}">${day ? (day === 2 ? "🌴" : "⛔") : STATES[v]}${pend ? "<small>ממתין</small>" : fixed ? "<small>קבוע</small>" : ""}</button>`; }
+      h += `<button type="button" class="tg st${v}${day ? " dayc" : ""}" data-g="${k}" aria-label="${DAYN[d]} ${SH[s]}: ${STATE_TXT[v]}">${day ? (day === 2 ? "🌴" : "⛔") : v === 0 && opts && opts.adish ? `<span class="adish">אדיש</span>` : STATES[v]}${pend ? "<small>ממתין</small>" : fixed ? "<small>קבוע</small>" : ""}</button>`; }
   }
-  return h + `</div><p class="hint" style="margin:0">לחיצה על משבצת מסמנת, לחיצה נוספת מוחקת. לחיצה על שם היום = בקשת חופש.</p>`;
+  return h + `</div><p class="hint" style="margin:0">${opts && opts.adish ? "אדיש = אפשר לשבץ אותי, ככה מתחילה כל משבצת. מסמנים רק מה ששונה. " : ""}לחיצה על משבצת מסמנת, לחיצה נוספת מחזירה ${opts && opts.adish ? "לאדיש" : "לריק"}. לחיצה על שם היום = בקשת חופש.</p>`;
 }
 // Blocks (Nitzan, 20.11): up to 3 a week are approved automatically; the 4th and on wait for Nitzan and count as
 // "prefer not" until he approves. A fixed block he already approved in the template does not use the quota.
@@ -1236,7 +1237,7 @@ function consRules(cells, B){
   R.push({k: "⛔", v: f.units, lim: "/" + RULE.block, ok: f.units <= RULE.block,
     act: n(f.units - RULE.block, "בטל חסימה אחת", "בטל N חסימות"), why: `מותר עד ${RULE.block} חסימות. יש לך ${f.units}.`});
   R.push({k: DN, v: f.nOwn, lim: "/" + RULE.not, ok: f.nOwn <= RULE.not,
-    act: n(f.nOwn - RULE.not, CONS_V2() ? "הורד 👎 אחד" : "החזר משבצת ↓ אחת לריק", CONS_V2() ? "הורד N סימוני 👎" : "החזר N משבצות ↓ לריק"), why: `מותר עד ${RULE.not} "מעדיף שלא". יש לך ${f.nOwn}.`});
+    act: n(f.nOwn - RULE.not, CONS_V2() ? "הורד 👎 אחד" : ADISH() ? "החזר משבצת ↓ אחת לאדיש" : "החזר משבצת ↓ אחת לריק", ADISH() ? "החזר N משבצות ↓ לאדיש" : "החזר N משבצות ↓ לריק"), why: `מותר עד ${RULE.not} "מעדיף שלא". יש לך ${f.nOwn}.`});
   R.push({k: UP, v: f.p, lim: "/" + prefMin, ok: f.p >= prefMin,
     act: n(prefMin - f.p, "סמן עוד משבצת " + UP + " אחת", "סמן עוד N משבצות " + UP), why: `צריך לפחות ${prefMin} משמרות שאתה מעדיף. יש לך ${f.p}.`});
   R.push({k: "🌙", v: f.nights, lim: "/" + nMin, ok: f.nights >= nMin,
@@ -1249,7 +1250,8 @@ function consRules(cells, B){
 // ---- constraints in 3 steps (Nitzan, 21.12). Testing on Nitzan's own user first: store "consV2" switches it.
 // Same data as before (0 = can, 1 = want, 2 = rather not, 3 = can't); only the screen changes:
 // nothing is "empty" (✓ = can), one question per step, and the quota is shown as "left" and cannot be passed.
-const CONS_V2 = () => store.get("consV2", me === "ניצן");
+const CONS_V2 = () => false;   // 21.12: 3-step screen rejected by Nitzan
+const ADISH = () => me === "ניצן";   // 21.12: same marks as always, empty cell is labelled "אדיש" (testing on Nitzan first)
 let consStep = 1, v2help = false;
 const V2 = {1: {v: 3, ic: "⛔", t: "לא יכול", q: "מה אי אפשר בשום אופן?"}, 2: {v: 2, ic: "👎", t: "עדיף שלא", q: "מה קשה לך?"}, 3: {v: 1, ic: "👍", t: "רוצה", q: "אילו משמרות אתה רוצה?"}};
 const V2ICON = ["✓", "👍", "👎", "⛔"];
@@ -1296,7 +1298,7 @@ let lastMeter = "", cexcOpen = false, noteOpen = false;
 function meterHTML(cells, B, on){
   const {R, bad} = consRules(cells, B), empty = !Object.keys(cells).length;
   const cls = empty ? "" : bad.length ? "bad" : "ok";
-  const msg = empty ? "סמן רק מה שחשוב לך. ריק = אפשרי לי" : bad.length ? (on === false ? "מומלץ: " : "לתיקון: ") + bad[0].act + (bad.length > 1 ? ` (ועוד ${bad.length - 1})` : "") : "✓ מוכן להגשה";
+  const msg = empty ? (ADISH() ? "הכל אדיש. סמן רק מה שחשוב לך" : "סמן רק מה שחשוב לך. ריק = אפשרי לי") : bad.length ? (on === false ? "מומלץ: " : "לתיקון: ") + bad[0].act + (bad.length > 1 ? ` (ועוד ${bad.length - 1})` : "") : "✓ מוכן להגשה";
   return `<div class="meter ${cls}" aria-live="polite"><div class="mmsg">${esc(msg)}</div>
     <div class="mpills">${R.map(r => `<span class="${empty ? "" : r.ok ? "y" : "x"}">${r.k} <b>${r.v}</b>${r.lim}</span>`).join("")}<span class="msave" id="savest">${esc(saveMsg)}</span></div></div>`;
 }
@@ -1356,17 +1358,17 @@ function viewCons(){
       h += v2Card(G, C, B, ws, `${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? "✏️ אחרי הנעילה, השינוי יסומן לראש הצוות" : "להגיש עד " + DAYN[lk.getDay()] + " " + dm(lk) + " ב־" + hhmm(lk)}`, PV, ruleOn(key)); } else {
     h += `<div class="card"><h3>${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? (reoU && reoU > new Date() ? "🔓 ראש הצוות פתח לך" : "✏️ אחרי הנעילה: שינוי יסומן לראש הצוות כעדכון מאוחר, עד שהטיוטה יוצאת") : "להגיש עד " + DAYN[lk.getDay()] + " " + dm(lk) + " ב־" + hhmm(lk)}</h3>
       ${PV && !sameCells(C.cells, PV.cells) ? `<button type="button" class="btn sec sm" data-sync="prev2wk" style="margin:0 0 8px">📋 להעתיק מהשבוע של ${dm(new Date(PV.key + "T00:00:00"))}</button>` : ""}
-      ${gridHTML(C.cells, ws, {fixed: G.tplOk || {}, pend: B.pend, meter: meterHTML(C.cells, B, ruleOn(iso(ws)))})}
+      ${gridHTML(C.cells, ws, {fixed: G.tplOk || {}, pend: B.pend, meter: meterHTML(C.cells, B, ruleOn(iso(ws))), adish: ADISH()})}
       <div class="syncbar">${nCells(C.cells) ? `<button type="button" class="linkbtn" data-sync="clear">✕ לנקות הכל</button>` : ""}${C.note || noteOpen ? "" : `<button type="button" class="linkbtn" id="cnoteopen">＋ הערה לראש הצוות</button>`}</div>
       ${C.note || noteOpen ? `<label class="f">הערה לראש הצוות<textarea id="cnote2" placeholder="למשל: מעדיף לא שני לילות ברצף">${esc(C.note || "")}</textarea></label>` : ""}
       ${C.submitted && C.submitted >= (C.at || "") ? `<div class="alert ok" style="margin:8px 0 0">✓ הוגש ${dm(new Date(C.submitted))} ${hhmm(new Date(C.submitted))}. אפשר לשנות עד שהטיוטה יוצאת, ראש הצוות יראה את השינוי.</div>`
         : (() => { const RR = consRules(C.cells, B); if (!ruleOn(iso(ws))) RR.bad = []; return RR.bad.length
-          ? `<div class="rules bad"><b>כדי להגיש, נשאר לתקן:</b><ol>${RR.bad.map(r => `<li><b>${esc(r.act)}</b><small>${esc(r.why)}</small></li>`).join("")}</ol><p class="hint" style="margin:0">פתוח = ריק או ↑</p>
+          ? `<div class="rules bad"><b>כדי להגיש, נשאר לתקן:</b><ol>${RR.bad.map(r => `<li><b>${esc(r.act)}</b><small>${esc(r.why)}</small></li>`).join("")}</ol><p class="hint" style="margin:0">${ADISH() ? "פתוח = אדיש או ↑" : "פתוח = ריק או ↑"}</p>
             ${cexcOpen ? `<label class="f" style="margin-top:8px;color:var(--ink)">למה אתה לא יכול? (רק ראש הצוות רואה)<textarea id="cexc" placeholder="למשל: מבחן ביום שני">${esc(C.exc || "")}</textarea></label><button type="button" class="btn sec" id="cexcsub" style="width:100%">להגיש עם בקשת חריגה</button>` : ""}</div>
             <div class="subbar"><button type="button" class="btn pri" id="csub" disabled>${RR.bad.length === 1 ? "נשאר תיקון אחד להגשה" : "נשארו " + RR.bad.length + " תיקונים להגשה"}</button>
             ${cexcOpen ? "" : `<button type="button" class="linkbtn" id="cexcopen" style="display:block;margin:6px auto 0">לא יכול? בקש חריגה מראש הצוות</button>`}</div>`
           : `<div class="subbar"><button type="button" class="btn pri" id="csub">✓ להגיש אילוצים</button><p class="hint">הכל נשמר לבד. ההגשה אומרת לראש הצוות שסיימת.</p></div>`; })()}
-      ${me === "ניצן" ? `<button type="button" class="linkbtn" data-v2on="1" style="margin-top:8px">🧪 לנסות את המסך החדש</button>` : ""}
+      
       </div>`; }
   } else if (consTab === "tpl") {
     const P = G.prof;
@@ -1423,7 +1425,7 @@ function viewCons(){
       if (cells[k] !== brush) { const key = iso(W[consTab === "w0" ? 0 : 1]), f = fillStats(Object.assign({}, cells, {[k]: brush}), blockSplit(Object.assign({}, cells, {[k]: brush}), G.tplOk, (G.consOk || {})[key]));
         if (brush === 3 && f.units > RULE.block) { toast(`סימנת כבר ${RULE.block} ⛔. צריך יותר? בקש חריגה בשלב ההגשה`); return; }
         if (brush === 2 && f.nOwn > RULE.not) { toast(`סימנת כבר ${RULE.not} 👎. אם קשה לך עוד, הורד אחד אחר`); return; } } }
-    if (cells[k] === brush) delete cells[k]; else cells[k] = brush;
+    if (cells[k] === brush || brush === 0) delete cells[k]; else cells[k] = brush;
     if (consTab === "tpl") G.tpl.at = new Date().toISOString();
     touch(); viewCons(); });
   const cr = document.getElementById("creason"); if (cr) cr.oninput = () => { G.cons[iso(W[consTab === "w0" ? 0 : 1])].reasons = cr.value; touch(); };
@@ -3049,7 +3051,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "c7c4bfbbfe49";
+  const BUILD = "7da1efe8884a";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
