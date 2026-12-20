@@ -271,6 +271,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible
 .mbar i{transition:width .25s}.mbar .m3{background:var(--bad)}.mbar .m2{background:var(--swap)}.mbar .m1{background:var(--good)}
 .mrow{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted);flex-wrap:wrap}
 .mc b{color:var(--ink);font-size:15px}.mc.over,.mc.over b{color:var(--bad)}
+.mpills{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.mpills span{font-size:13px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}.mpills span.x{background:var(--badbg);color:var(--bad);font-weight:700}.mpills span.y{background:var(--goodbg);color:var(--good)}.mpills .msave{background:none;margin-inline-start:auto}.rules ol{margin:6px 0;padding-inline-start:20px}.rules li small{display:block;font-size:12.5px;opacity:.85}.syncbar .linkbtn{margin-inline-end:14px}
+.rules{border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:14.5px;line-height:1.5}.rules ul{margin:6px 0;padding-inline-start:18px}.rules li{margin-bottom:5px}.rules.bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}.rules.ok{background:var(--goodbg);color:var(--good)}.rules.ok ul{list-style:none;padding:0}
+#csub:disabled{opacity:.45;cursor:not-allowed}
 @keyframes mflash{0%{transform:scale(1.03)}100%{transform:scale(1)}}.meter.flash{animation:mflash .35s ease-out}
 .msave{margin-inline-start:auto;font-size:12px}
 .gaps{border-color:var(--bad)}
@@ -1178,15 +1181,14 @@ let consTab = store.get("consTab", "w0");
 let brush = store.get("brush", 3);   // what a tap marks: 1 prefer, 2 prefer not, 3 blocked
 function gridHTML(cells, ws, opts){
   let h = `<div class="stick">${opts && opts.meter || ""}<div class="brush" role="radiogroup" aria-label="מה לסמן">${[[3, "⛔ חסום"], [2, "↓ מעדיף שלא"], [1, "↑ מעדיף"]].map(([v, l]) => `<button type="button" role="radio" class="st${v}" data-brush="${v}" aria-checked="${brush === v}">${l}</button>`).join("")}</div></div>
-    <p class="hint" style="margin:0">לחיצה על משבצת מסמנת, לחיצה נוספת מנקה. <b>כותרת עמודה</b> = כל השבוע. <b>שם היום</b> = יום חופש.</p>
-    <div class="grid7 g2"><span></span>${SH.map((s, i) => `<button type="button" class="h colb" data-col="${i}" aria-label="סמן את כל משמרות ה${s} בשבוע">${s}<small>כל העמודה</small></button>`).join("")}`;
+    <div class="grid7 g2"><span></span>${SH.map((s, i) => `<button type="button" class="h colb" data-col="${i}" aria-label="סמן את כל משמרות ה${s} בשבוע">${s}</button>`).join("")}`;
   for (let d = 0; d < 7; d++) {
     const day = cells[d + "-all"] || 0, dpend = opts && opts.pend && opts.pend.includes(d + "-all");
     h += `<button type="button" class="dn dayb${day ? " day" + day : ""}" data-day="${d}" aria-label="${DAYN[d]}: ${day === 3 ? "חייב חופש" : day === 2 ? "מבקש חופש" : "לחץ לסימון חופש"}">${ws ? `${DAYN[d]} <b>${dm(addDays(ws, d))}</b>` : DAYN[d]}${day === 2 ? "<span>🌴 מבקש חופש</span>" : day === 3 ? `<span>⛔ חייב חופש${dpend ? " · ממתין" : ""}</span>` : !ws && d >= 5 ? "<span>סבב</span>" : ""}</button>`;
     for (let s = 0; s < 4; s++) { const k = d + "-" + s, v = day || cells[k] || 0, fixed = opts && opts.fixed && opts.fixed[k], pend = opts && opts.pend && opts.pend.includes(k);
       h += `<button type="button" class="tg st${v}${day ? " dayc" : ""}" data-g="${k}" aria-label="${DAYN[d]} ${SH[s]}: ${STATE_TXT[v]}">${day ? (day === 2 ? "🌴" : "⛔") : STATES[v]}${pend ? "<small>ממתין</small>" : fixed ? "<small>קבוע</small>" : ""}</button>`; }
   }
-  return h + `</div><p class="hint" style="margin:0">שם היום: 🌴 מבקש חופש ← ⛔ חייב חופש ← ביטול. "חייב" נספר כחסימה אחת.</p>`;
+  return h + `</div><p class="hint" style="margin:0">לחיצה על משבצת מסמנת, לחיצה נוספת מוחקת. לחיצה על שם היום = בקשת חופש.</p>`;
 }
 // Blocks (Nitzan, 20.11): up to 3 a week are approved automatically; the 4th and on wait for Nitzan and count as
 // "prefer not" until he approves. A fixed block he already approved in the template does not use the quota.
@@ -1203,30 +1205,49 @@ function blockSplit(cells, tplOk, weekOk){
 // "fine by me", so the meter counts marks against a simple benchmark instead of pushing to 100%.
 // Benchmark for a 28-shift week where a guard does 5: blocked up to 3 (a must-off day = 1), prefer-not up to 10 shifts,
 // prefer at least 5 (enough to build your 5), and at least 12 shifts left open or preferred.
-const BENCH = {block: 3, not: 10, pref: 5, open: 12};
+// 21.12 (Nitzan): the meter used to only warn, so a guard could leave 5 open shifts (Eliran, 20.12) and the week
+// could not be built. Now these are the conditions to SUBMIT. Exception = a written reason that goes to Nitzan.
+// Open = empty or "prefer". A day-off request (whole day "prefer not") is not counted in the prefer-not cap.
+const RULE = {block: 3, not: 8, pref: 6, nights: 2, shab: 2};
+const RULE_FROM = "2027-01-03";   // 21.12: enforced from the week of 3.1; before that the meter only guides
+const ruleOn = key => key >= RULE_FROM;
+const SHAB_K = ["5-1", "5-2", "5-3", "6-0", "6-1"];
 function fillStats(cells, B){
-  const x = expandDays(cells); let b = 0, n = 0, p = 0;
-  for (let d = 0; d < 7; d++) for (let s = 0; s < 4; s++) { const v = x[d + "-" + s] || 0; if (v === 3) b++; else if (v === 2) n++; else if (v === 1) p++; }
-  return {b, n, p, e: 28 - b - n - p, units: B.blocks.length, open: 28 - b - n};
+  const x = expandDays(cells); let b = 0, n = 0, p = 0, nOwn = 0;
+  for (let d = 0; d < 7; d++) for (let s = 0; s < 4; s++) { const k = d + "-" + s, v = x[k] || 0;
+    if (v === 3) b++; else if (v === 2) { n++; if (!cells[d + "-all"]) nOwn++; } else if (v === 1) p++; }
+  const isOpen = k => (x[k] || 0) < 2;
+  const avail = [0,1,2,3,4,5,6].filter(d => [0,1,2,3].some(s => (x[d + "-" + s] || 0) !== 3)).length;
+  return {b, n, nOwn, p, e: 28 - b - n - p, units: B.blocks.length, open: 28 - b - n, avail,
+    nights: [0,1,2,3,4,5,6].filter(d => isOpen(d + "-3")).length, shab: SHAB_K.filter(isOpen).length,
+    shabOff: !!(cells["5-all"] || cells["6-all"])};
+}
+function consRules(cells, B){
+  const f = fillStats(cells, B), small = f.avail <= 4;   // a half-week floater: smaller minimums
+  const prefMin = small ? Math.max(2, Math.round(RULE.pref * f.avail / 7)) : RULE.pref, nMin = small ? 1 : RULE.nights;
+  const R = [], n = (k, one, many) => k === 1 ? one : many.replace("N", k);
+  R.push({k: "⛔", v: f.units, lim: "/" + RULE.block, ok: f.units <= RULE.block,
+    act: n(f.units - RULE.block, "בטל חסימה אחת", "בטל N חסימות"), why: `מותר עד ${RULE.block} חסימות. יש לך ${f.units}.`});
+  R.push({k: "↓", v: f.nOwn, lim: "/" + RULE.not, ok: f.nOwn <= RULE.not,
+    act: n(f.nOwn - RULE.not, "החזר משבצת ↓ אחת לריק", "החזר N משבצות ↓ לריק"), why: `מותר עד ${RULE.not} "מעדיף שלא". יש לך ${f.nOwn}.`});
+  R.push({k: "↑", v: f.p, lim: "/" + prefMin, ok: f.p >= prefMin,
+    act: n(prefMin - f.p, "סמן עוד משבצת ↑ אחת", "סמן עוד N משבצות ↑"), why: `צריך לפחות ${prefMin} משמרות שאתה מעדיף. יש לך ${f.p}.`});
+  R.push({k: "🌙", v: f.nights, lim: "/" + nMin, ok: f.nights >= nMin,
+    act: n(nMin - f.nights, "השאר עוד לילה אחד פתוח", "השאר N לילות פתוחים"), why: `בלי לילות פתוחים אי אפשר לבנות סידור. זה לא אומר שתשובץ ללילות.`});
+  if (!f.shabOff) R.push({k: "שבת", v: f.shab, lim: "/" + RULE.shab, ok: f.shab >= RULE.shab,
+    act: n(RULE.shab - f.shab, "השאר עוד משמרת שבת אחת פתוחה", "השאר N משמרות שבת פתוחות"), why: `שבת = שישי צהריים עד שבת צהריים. או סמן חופש בשישי או בשבת.`});
+  R.forEach(r => { r.short = `${r.k} ${r.v}${r.lim}`; r.msg = r.act + ". " + r.why; });
+  return {f, R, bad: R.filter(r => !r.ok), prefMin};
 }
 // Live meter (Nitzan, 22.11): sticks to the top of the grid together with the brush, so the guard sees where he
-// stands on every tap. One line of status (the single most important fix), 4 counters vs the benchmark, save state.
-let lastMeter = "";
-function meterMsg(f){
-  if (f.e === 28) return ["", "התחל לסמן רק מה שחשוב לך. ריק = אפשרי לי"];
-  if (f.units > BENCH.block) return ["bad", `⛔ ${f.units} חסימות: 3 עוברות אוטומטית, ${f.units - 3 === 1 ? "אחת ממתינה" : (f.units - 3) + " ממתינות"} לאישור ראש הצוות`];
-  if (f.n > BENCH.not) return ["warn", `↓ יותר מדי "מעדיף שלא" (${f.n}). השאר עד 10, רק מה שבאמת קשה`];
-  if (f.open < BENCH.open) return ["warn", `נשארו רק ${f.open} משמרות פתוחות. צריך לפחות ${BENCH.open}`];
-  if (f.p < BENCH.pref) return ["", `עוד ${BENCH.pref - f.p} "מעדיף" ואתה מסודר`];
-  return ["ok", "✓ מאוזן. אפשר לסיים, הכל נשמר לבד"];
-}
-function meterHTML(cells, B){
-  const f = fillStats(cells, B), [cls, msg] = meterMsg(f), pct = v => (v / 28 * 100).toFixed(1) + "%";
-  const c = (k, ic, v, lim, over) => `<span class="mc ${k}${over ? " over" : ""}">${ic} <b>${v}</b>${lim}</span>`;
-  return `<div class="meter ${cls}" aria-live="polite">
-    <div class="mmsg">${msg}</div>
-    <div class="mbar" aria-hidden="true"><i class="m3" style="width:${pct(f.b)}"></i><i class="m2" style="width:${pct(f.n)}"></i><i class="m1" style="width:${pct(f.p)}"></i></div>
-    <div class="mrow">${c("c3", "⛔", f.units, "/3", f.units > BENCH.block)}${c("c2", "↓", f.n, "/10", f.n > BENCH.not)}${c("c1", "↑", f.p, "", false)}${c("c0", "ריק", f.e, "", false)}<span class="msave" id="savest">${esc(saveMsg)}</span></div></div>`;
+// stands on every tap. 21.12: the line is the first thing to fix, in plain words; the full list is at the submit button.
+let lastMeter = "", cexcOpen = false, noteOpen = false;
+function meterHTML(cells, B, on){
+  const {R, bad} = consRules(cells, B), empty = !Object.keys(cells).length;
+  const cls = empty ? "" : bad.length ? "bad" : "ok";
+  const msg = empty ? "סמן רק מה שחשוב לך. ריק = אפשרי לי" : bad.length ? (on === false ? "מומלץ: " : "לתיקון: ") + bad[0].act + (bad.length > 1 ? ` (ועוד ${bad.length - 1})` : "") : "✓ מוכן להגשה";
+  return `<div class="meter ${cls}" aria-live="polite"><div class="mmsg">${esc(msg)}</div>
+    <div class="mpills">${R.map(r => `<span class="${empty ? "" : r.ok ? "y" : "x"}">${r.k} <b>${r.v}</b>${r.lim}</span>`).join("")}<span class="msave" id="savest">${esc(saveMsg)}</span></div></div>`;
 }
 const sameCells = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
 const nCells = c => Object.keys(c || {}).length;
@@ -1259,7 +1280,7 @@ function viewCons(){
       c.querySelector("button").onclick = () => verifySheet(me); view.prepend(c); }
     return; }
   if (gState === "idle" || gState === "loading") { view.innerHTML = `<div class="card"><p class="hint">טוען את האילוצים שלך…</p></div>`; loadGuard(); return; }
-  if (gState !== "ok") { view.innerHTML = `<div class="card"><h2>אילוצים</h2><div class="alert bad">${gState === "missing" ? "הקישור האישי לא מוכר. בקש מניצן קישור חדש." : "אין חיבור לשרת כרגע. נסה שוב בעוד רגע."}</div></div>`; if (gState === "error") { gState = "idle"; } return; }
+  if (gState !== "ok") { view.innerHTML = `<div class="card"><h2>אילוצים</h2><div class="alert bad">${gState === "missing" ? "הקישור האישי לא מוכר. בקש מראש הצוות קישור חדש." : "אין חיבור לשרת כרגע. נסה שוב בעוד רגע."}</div></div>`; if (gState === "error") { gState = "idle"; } return; }
   const W = planWeeks(), G = GDOC; G.cons = G.cons || {}; G.tpl = G.tpl || {cells: {}}; G.prof = G.prof || {maxN: 2, nightPref: 0, note: ""};
   if (consTab === "prof" || consTab === "w1") consTab = "tpl";
   const lwk = addDays(W[0], -7), reoU = G.reopen && G.reopen[iso(lwk)] ? new Date(G.reopen[iso(lwk)]) : null;
@@ -1280,18 +1301,18 @@ function viewCons(){
     const PV = prevWeekCells(G, key);
     const C = G.cons[key], B = blockSplit(C.cells, G.tplOk, (G.consOk || {})[key]);
     const lk = reo ? reoU : lockAt(ws);
-    h += `<div class="card"><h3>${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? (reoU && reoU > new Date() ? "🔓 ראש הצוות פתח לך" : "✏️ אחרי הנעילה: שינוי יסומן לראש הצוות כעדכון מאוחר, עד שהטיוטה יוצאת") : "ננעל ב" + DAYN[lk.getDay()] + " " + dm(lk) + " ב־" + hhmm(lk)}</h3>
-      ${PV && !sameCells(C.cells, PV.cells) ? `<button type="button" class="btn pri" data-sync="prev2wk" style="width:100%;margin:2px 0 8px">📋 להעתיק את האילוצים מהשבוע של ${dm(new Date(PV.key + "T00:00:00"))}</button>` : ""}
-      <p class="hint">${PV ? "אפשר להתחיל מהשבוע הקודם ולשנות רק מה שחורג. " : ""}סמן רק מה שחשוב לך. כל השאר נשאר ריק.</p>
-      <p class="hint" style="margin:0">ו׳ ערב עד ש׳ צהריים בסבב לפי ספר ההוגנות. שם רק חסימה או "מעדיף" משפיעים.</p>
-      ${gridHTML(C.cells, ws, {fixed: G.tplOk || {}, pend: B.pend, meter: meterHTML(C.cells, B)})}
-      <div class="syncbar">${nCells(C.cells) ? `<button type="button" class="btn sec sm" data-sync="clear">✕ לנקות הכל</button>` : ""}</div>
-      ${B.pend.length ? `<div class="alert sw">${B.pend.length === 1 ? "חסימה אחת" : B.pend.length + " חסימות"} מעבר ל־3 מחכות לאישור של ראש הצוות. עד האישור הן נחשבות "מעדיף שלא". השאר חסום רק מה שבאמת אי אפשר, ככה הבקשות החשובות שלך מקבלות משקל.
-        <button type="button" class="btn sec sm" data-sync="pend2not" style="margin-top:6px">להפוך את ${B.pend.length} הנוספות ל"מעדיף שלא"</button></div>
-        <label class="f">למה צריך יותר מ־3? (רק ראש הצוות רואה)<textarea id="creason">${esc(C.reasons || "")}</textarea></label>` : ""}
-      <label class="f">הערה לראש הצוות (לא חובה)<textarea id="cnote2" placeholder="למשל: מעדיף לא שני לילות ברצף">${esc(C.note || "")}</textarea></label>
+    h += `<div class="card"><h3>${dm(ws)} עד ${dm(addDays(ws, 6))} · ${reo ? (reoU && reoU > new Date() ? "🔓 ראש הצוות פתח לך" : "✏️ אחרי הנעילה: שינוי יסומן לראש הצוות כעדכון מאוחר, עד שהטיוטה יוצאת") : "להגיש עד " + DAYN[lk.getDay()] + " " + dm(lk) + " ב־" + hhmm(lk)}</h3>
+      ${PV && !sameCells(C.cells, PV.cells) ? `<button type="button" class="btn sec sm" data-sync="prev2wk" style="margin:0 0 8px">📋 להעתיק מהשבוע של ${dm(new Date(PV.key + "T00:00:00"))}</button>` : ""}
+      ${gridHTML(C.cells, ws, {fixed: G.tplOk || {}, pend: B.pend, meter: meterHTML(C.cells, B, ruleOn(iso(ws)))})}
+      <div class="syncbar">${nCells(C.cells) ? `<button type="button" class="linkbtn" data-sync="clear">✕ לנקות הכל</button>` : ""}${C.note || noteOpen ? "" : `<button type="button" class="linkbtn" id="cnoteopen">＋ הערה לראש הצוות</button>`}</div>
+      ${C.note || noteOpen ? `<label class="f">הערה לראש הצוות<textarea id="cnote2" placeholder="למשל: מעדיף לא שני לילות ברצף">${esc(C.note || "")}</textarea></label>` : ""}
       ${C.submitted && C.submitted >= (C.at || "") ? `<div class="alert ok" style="margin:8px 0 0">✓ הוגש ${dm(new Date(C.submitted))} ${hhmm(new Date(C.submitted))}. אפשר לשנות עד שהטיוטה יוצאת, ראש הצוות יראה את השינוי.</div>`
-        : `<div class="subbar"><button type="button" class="btn pri" id="csub">✓ סיימתי, להגיש לראש הצוות</button><p class="hint">נשמר לבד בכל לחיצה. ההגשה אומרת לראש הצוות שסיימת.</p></div>`}
+        : (() => { const RR = consRules(C.cells, B); if (!ruleOn(iso(ws))) RR.bad = []; return RR.bad.length
+          ? `<div class="rules bad"><b>כדי להגיש, נשאר לתקן:</b><ol>${RR.bad.map(r => `<li><b>${esc(r.act)}</b><small>${esc(r.why)}</small></li>`).join("")}</ol><p class="hint" style="margin:0">פתוח = ריק או ↑</p>
+            ${cexcOpen ? `<label class="f" style="margin-top:8px;color:var(--ink)">למה אתה לא יכול? (רק ראש הצוות רואה)<textarea id="cexc" placeholder="למשל: מבחן ביום שני">${esc(C.exc || "")}</textarea></label><button type="button" class="btn sec" id="cexcsub" style="width:100%">להגיש עם בקשת חריגה</button>` : ""}</div>
+            <div class="subbar"><button type="button" class="btn pri" id="csub" disabled>${RR.bad.length === 1 ? "נשאר תיקון אחד להגשה" : "נשארו " + RR.bad.length + " תיקונים להגשה"}</button>
+            ${cexcOpen ? "" : `<button type="button" class="linkbtn" id="cexcopen" style="display:block;margin:6px auto 0">לא יכול? בקש חריגה מראש הצוות</button>`}</div>`
+          : `<div class="subbar"><button type="button" class="btn pri" id="csub">✓ להגיש אילוצים</button><p class="hint">הכל נשמר לבד. ההגשה אומרת לראש הצוות שסיימת.</p></div>`; })()}
       </div>`;
   } else if (consTab === "tpl") {
     const P = G.prof;
@@ -1342,9 +1363,14 @@ function viewCons(){
     touch(); viewCons(); });
   const cr = document.getElementById("creason"); if (cr) cr.oninput = () => { G.cons[iso(W[consTab === "w0" ? 0 : 1])].reasons = cr.value; touch(); };
   const cs = document.getElementById("csub"); if (cs) cs.onclick = () => { const key = iso(W[consTab === "w0" ? 0 : 1]), c = G.cons[key], cells = c.cells || {};
-    const e = 28 - Object.keys(expandDays(cells)).length;
-    if (e > 0 && !confirm(`${e} משבצות ריקות = אתה זמין להן לשיבוץ. להגיש ככה?`)) return;
-    c.submitted = new Date().toISOString(); saveGuard(); toast("הוגש ✓"); viewCons(); };
+    if (ruleOn(key) && consRules(cells, blockSplit(cells, G.tplOk, (G.consOk || {})[key])).bad.length) return;   // 21.12: rules first
+    delete c.exc; c.submitted = new Date().toISOString(); saveGuard(); toast("הוגש ✓"); viewCons(); };
+  const no = document.getElementById("cnoteopen"); if (no) no.onclick = () => { noteOpen = true; viewCons(); const x = document.getElementById("cnote2"); if (x) x.focus(); };
+  const xo = document.getElementById("cexcopen"); if (xo) xo.onclick = () => { cexcOpen = true; viewCons(); const x = document.getElementById("cexc"); if (x) x.focus(); };
+  const xt = document.getElementById("cexc"); if (xt) xt.oninput = () => { G.cons[iso(W[consTab === "w0" ? 0 : 1])].exc = xt.value; saveGuard(); };
+  const xs = document.getElementById("cexcsub"); if (xs) xs.onclick = () => { const c = G.cons[iso(W[consTab === "w0" ? 0 : 1])];
+    if (!(c.exc || "").trim() || c.exc.trim().length < 5) { toast("כתוב בקצרה למה, כדי שראש הצוות יוכל לאשר"); return; }
+    c.exc = c.exc.trim(); if (blockSplit(c.cells, G.tplOk, (G.consOk || {})[iso(W[consTab === "w0" ? 0 : 1])]).pend.length) c.reasons = c.exc; c.submitted = new Date().toISOString(); cexcOpen = false; saveGuard(); toast("הוגש עם בקשת חריגה ✓"); viewCons(); };
   const cn = document.getElementById("cnote2"); if (cn) cn.oninput = () => { G.cons[iso(W[consTab === "w0" ? 0 : 1])].note = cn.value; touch(); };
   [["pf_n", "maxN", Number], ["pf_np", "nightPref", Number]].forEach(([id, k, f]) => {
     const el = document.getElementById(id); if (el) el.onchange = () => { G.prof[k] = f(el.value); G.prof.at = new Date().toISOString(); saveGuard(); }; });
@@ -2036,6 +2062,7 @@ function viewAdmin(){
       const C = (g.cons || {})[ws] || null, filled = !!(C && Object.keys(C.cells || {}).length), sub = !!(C && C.submitted && C.submitted >= (C.at || ""));
       const S = consSource(g, ws), subAt = sub ? new Date(C.submitted) : null;
       const stat = !g.token ? `<span class="gst">לא באפליקציה</span>`
+        : sub && C.exc ? `<span class="gst mid">⚠ הגיש עם חריגה ${DAYN[subAt.getDay()]} ${hhmm(subAt)}</span>`
         : sub ? `<span class="gst ok">✓ הגיש ${DAYN[subAt.getDay()]} ${hhmm(subAt)}</span>`
         : filled ? `<span class="gst mid">מילא, לא הגיש</span>` : `<span class="gst no">לא הגיש</span>`;
       const ph = ((Object.entries((ROSTER && ROSTER.people) || {}).find(([, p]) => p.name === n) || [])[0] || "").split("@")[0];
@@ -2045,6 +2072,8 @@ function viewAdmin(){
       const notes = [
         g.token && !sub && !filled ? (S.src === "prev" ? `אם לא יגיש: ישובץ לפי ${dm(new Date(S.key + "T00:00:00"))}` : "אם לא יגיש: זמין לכל משמרת") : "",
         C && C.late ? "✏️ עדכן אחרי הנעילה" : "",
+        !sub && filled && ruleOn(ws) && consRules(C.cells, blockSplit(C.cells, g.tplOk, (g.consOk || {})[ws])).bad.length ? `לא עומד בכללים: ${consRules(C.cells, blockSplit(C.cells, g.tplOk, (g.consOk || {})[ws])).bad.map(r => r.short).join(", ")}` : "",
+        sub && C.exc ? `⚠ ביקש חריגה: ${consRules(C.cells, blockSplit(C.cells, g.tplOk, (g.consOk || {})[ws])).bad.map(r => r.short).join(", ")} · "${esc(C.exc)}"` : "",
         g.token && !g.verified ? "לא אימת טלפון" : "",
         rt.length ? "🌙 " + rt.map(esc).join(" · ") : "",
         g.prof && g.prof.note ? "💬 " + esc(g.prof.note) : "",
@@ -2630,7 +2659,7 @@ function reviewGuardHTML(){
     ${SRC.src === "prev" ? `<div class="alert sw" style="margin:0 0 8px">לא מילאת אילוצים לשבוע הזה, אז שובצת לפי מה שמילאת לשבוע ${dm(new Date(SRC.key + "T00:00:00"))}.</div>` : SRC.src === "tpl" ? `<div class="alert sw" style="margin:0 0 8px">שובצת לפי האילוצים שמילאת בתבנית.</div>` : SRC.src === "none" ? `<div class="alert sw" style="margin:0 0 8px">לא מילאת אילוצים, אז שובצת בלי אילוצים.</div>` : ""}${t}
     <p style="margin:10px 0 4px;font-weight:700">כמה הסידור הזה עובד בשבילך?</p>
     <div class="faces">${FACES.map((f, i) => `<button type="button" data-rvs="${i + 1}" aria-pressed="${rvScore === i + 1}">${f}<small>${i + 1}</small></button>`).join("")}</div>
-    <textarea id="rvnote" placeholder="הערה (לא חובה, רק ניצן רואה)" style="margin-top:8px">${esc(rvNote)}</textarea>
+    <textarea id="rvnote" placeholder="הערה (לא חובה, רק ראש הצוות רואה)" style="margin-top:8px">${esc(rvNote)}</textarea>
     ${rvScore ? "" : `<p class="hint" id="rvneed" style="margin:6px 0 0">כדי לשלוח, בחר קודם ציון 1 עד 5 למעלה.</p>`}<button type="button" class="btn pri" id="rvgo" style="width:100%;margin-top:8px">שלח</button></div>`;
 }
 let rvScore = 0, rvNote = "", rvDraftCant = [];
@@ -2955,7 +2984,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "ef79785dbfd5";
+  const BUILD = "3bca009494ea";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
