@@ -1886,11 +1886,21 @@ function fpMap(o){
   if (!o.team) return {};
   const ds = (o.days && o.days.length) ? o.days : [0, 1, 2, 3, 4, 5, 6], m = {}; ds.forEach(d => m[d] = o.team); return m;
 }
+// 23.12 (Nitzan): a floater has 5 shifts a week in the whole bunker. When his days are split between teams, every day
+// given to a smaller share is one shift there, and his main team (most days) gets what is left of the 5.
+// Shahar 27.12: 6 days Nitzan + 1 day Shuki = 4 + 1 (before this he showed 5 at Nitzan, 6 in all).
+function fpShifts(o, team){
+  const cnt = {}; Object.values(fpMap(o)).forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+  const mine = cnt[team] || 0, tot = Object.values(cnt).reduce((a, b) => a + b, 0);
+  if (!mine || tot <= 5) return Math.min(5, mine);
+  const main = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, "he"))[0];
+  return team === main ? Math.max(0, Math.min(mine, 5 - (tot - cnt[main]))) : Math.min(5, mine);
+}
 // ADOC.wkFlo[weekIso][name] = {n: shifts, days: [0..6]} (empty days = any day). Before a week has entries, the
 // standing allocation (aCaps) is the default.
 function weekFloaters(wk){
   ADOC.wkFlo = ADOC.wkFlo || {};
-  const plan = ADOC.owner ? Object.fromEntries(Object.entries(((ADOC.floatPlan || {})[wk]) || {}).map(([n, o]) => [n, Object.entries(fpMap(o)).filter(([, t]) => t === TEAM_LABEL).map(([d]) => +d).sort()]).filter(([, ds]) => ds.length).map(([n, ds]) => [n, {n: Math.min(5, ds.length), days: ds}]))
+  const plan = ADOC.owner ? Object.fromEntries(Object.entries(((ADOC.floatPlan || {})[wk]) || {}).map(([n, o]) => [n, Object.entries(fpMap(o)).filter(([, t]) => t === TEAM_LABEL).map(([d]) => +d).sort()]).filter(([, ds]) => ds.length).map(([n, ds]) => [n, {n: fpShifts(((ADOC.floatPlan || {})[wk] || {})[n], TEAM_LABEL), cap: fpShifts(((ADOC.floatPlan || {})[wk] || {})[n], TEAM_LABEL), days: ds}]))
     : (((ADOC.floatPlanMine || {})[wk]) || {});
   const own = ADOC.wkFlo[wk] || {};
   if (!Object.keys(plan).length) { if (!ADOC.wkFlo[wk]) { const o = {}; Object.entries(aCaps).forEach(([n, c]) => { if (c > 0) o[n] = {n: c, days: []}; }); return o; } return own; }
@@ -1905,7 +1915,7 @@ function lentDays(wk, n){
 }
 // 23.11: a floater's shifts = the days marked for him (one per day, max 5). Old entries from the +/- counter
 // ("1, any day") read the same way, so Harel's 7 open days give him up to 5, not 1.
-const fCap = o => !o ? 0 : (o.days && o.days.length ? Math.min(5, o.days.length) : Math.min(5, o.n || 0));
+const fCap = o => !o ? 0 : Math.min(o.cap != null ? o.cap : 5, o.days && o.days.length ? Math.min(5, o.days.length) : Math.min(5, o.n || 0));   // 23.12: cap = his share when lent to other teams
 let wkfT = null;
 function setWeekFloater(wk, n, f){ const cur = weekFloaters(wk); ADOC.wkFlo[wk] = cur; const o = cur[n] = cur[n] || {n: 0, days: []}; f(o);
   o.n = Math.max(0, Math.min(5, o.n)); if (!o.n) delete cur[n]; draft = null; clearTimeout(wkfT); wkfT = setTimeout(saveAdmin, 700); viewAdmin(); }
@@ -2199,7 +2209,7 @@ function viewAdmin(){
           <div class="fpg fph"><b></b>${DAYN.map((dn, d) => `<span>${"אבגדהוש"[d]}׳</span>`).join("")}<span></span></div>
           ${[...flo2, ...Object.keys(FP).filter(n => !flo2.includes(n))].map(n => { const m = fpMap(FP[n]), cnt = Object.keys(m).length, teams = new Set(Object.values(m)), home = (DIR.people.find(p => p.n === n) || {}).team;
             return `<div class="fpg"><b>${esc(shortName(n))}${!flo2.includes(n) && home ? `<small>צוות ${esc(home)}</small>` : ""}</b>${DAYN.map((dn, d) => { const t = m[d]; return `<button type="button" data-fpc="${esc(n)}|${d}" style="${t ? `background:${TEAM_COLORS[t] || "#888"};color:#fff;border-color:transparent` : ""}">${t ? t.slice(0, 1) : "·"}</button>`; }).join("")}
-              <span class="fpn${cnt > 5 ? " over" : ""}">${cnt ? cnt + (teams.size > 1 ? " · " + teams.size + " צוותים" : "") : ""}</span></div>`; }).join("")}
+              <span class="fpn${cnt > 5 && teams.size < 2 ? " over" : ""}">${cnt ? (teams.size > 1 ? [...teams].map(t => fpShifts(FP[n], t) + " " + t).join(" · ") : cnt) : ""}</span></div>`; }).join("")}
           <label class="f" style="margin-top:8px">תגבור מאיש צוות קבוע (לימים בודדים)<select id="fpadd"><option value="">בחר…</option>${ppl.filter(p => p.type !== "floater" && !FP[p.n]).map(p => `<option value="${esc(p.n)}">${esc(p.n)} · צוות ${esc(cur(p))}</option>`).join("")}</select></label>
           ${flo2.some(n => Object.keys(fpMap(FP[n])).length > 5) ? `<p class="hint" style="color:var(--bad);margin:6px 0 0">⚠ מתגבר עם יותר מ־5 ימים בבונקר: יקבל לכל היותר 5 משמרות.</p>` : ""}</div>`; })()}
       <div class="card"><label class="f">הוסף שומר לרשימה<select id="addg"><option value="">בחר…</option>${DIR.people.filter(p => !p.left && !core.includes(p.n) && !flo.includes(p.n)).map(p => `<option>${esc(p.n)}</option>`).join("")}</select></label>
@@ -3051,7 +3061,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "206fe03dd409";
+  const BUILD = "18f9d2f7da06";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
