@@ -1019,6 +1019,8 @@ const DIR = DATA.dir || {people: [], rotation: []};
 // the other guard's own preference for one shift (0 none, 1 prefer, 2 prefer not, 3 blocked); states only, no notes
 const availOf = (n, x) => (((DATA.avail || {})[canonN(n)] || {})[iso(x.base || W0)] || {})[x.day + "-" + x.s] || 0;
 const LED = DATA.ledger || {weeks: [], people: {}, teamPost: {}, complete: {}};
+// 24.12 (Nitzan): fairness counts every week since the first analysed roster (25.10), not a rolling window
+const FAIR_SINCE = () => LED.weeks.length ? "מאז " + dm(new Date(LED.weeks[0] + "T00:00:00")) : "";
 const FBC = DATA.fb || null;
 const FS = FBC ? `https://firestore.googleapis.com/v1/projects/${FBC.projectId}/databases/(default)/documents` : "";
 const FSK = FBC && FBC.apiKey ? "key=" + FBC.apiKey : "";
@@ -1993,7 +1995,7 @@ function metricsHTML(){
      rows: [["חסימות שכובדו", "100%", W(w => w.cons && w.cons.b), v => v === 100, "%"], ["\"מעדיף שלא\" שכובד", "85%", W(w => w.cons && w.cons.n), v => v >= 85, "%"], ["משמרות על חסימה", "0", W(w => w.against && w.against.b), v => v === 0, ""], ["משמרות על \"מעדיף שלא\"", "יורד", W(w => w.against && w.against.n), v => v <= 4, ""]]},
     {k: "sat", ic: "🙂", t: "הצוות מרוצה?", v: sat ? sat.v : "·", sub: `ציון 1 עד 5 · יעד 5${sat ? " · שבוע " + sat.w : ""}`, ok: sat && sat.v >= 5, note: satN ? `${satN.v} ענו` : "עוד אין ציונים",
      rows: [["ציון הצוות (באפליקציה + סקר בקבוצה)", "5", W(w => w.team_score), v => v >= 5, ""], ["החלפות אחרי פרסום", "5 ומטה", W(w => w.swaps), v => v <= 5, ""]]},
-    {k: "fair", ic: "⚖️", t: "זה הוגן?", v: `לילות ${S.nt ?? "·"} · שבתות ${S.sat ?? "·"}`, sub: "הפער בצוות ב־6 שבועות · יעד עד 2", ok: sp.length && sp.every(v => v <= 2), note: S.off != null ? `ימי חופש: פער ${S.off}` : "",
+    {k: "fair", ic: "⚖️", t: "זה הוגן?", v: `לילות ${S.nt ?? "·"} · שבתות ${S.sat ?? "·"}`, sub: `הפער בצוות ${FAIR_SINCE()} · יעד עד 2`, ok: sp.length && sp.every(v => v <= 2), note: S.off != null ? `ימי חופש: פער ${S.off}` : "",
      rows: [["משמרות 6/6 בצוות שלך, בסידור שפורסם", "0", W(w => w.six6), v => v === 0, ""], ["משמרות 6/6 בכל הבונקר, בסידור שפורסם", "·", W(w => w.six6_all), () => true, ""]]}];
   // what to fix, from the latest values that miss their target
   const todo = [];
@@ -2003,7 +2005,7 @@ function metricsHTML(){
   if (lw.six6 > 0) todo.push(`${lw.six6} משמרות 6/6 בצוות בסידור של ${dk(lw.week)} (משמרת, רק 6 שעות מנוחה, ועוד משמרת).`);
   if (lw.swaps > 5) todo.push(`${lw.swaps} החלפות אחרי פרסום (יעד 5 ומטה).`);
   if (today.outages > 0) todo.push(`${today.outages} ניתוקים של הבוט היום (יותר מדקה כל אחד).`);
-  [["nt", "לילות"], ["sat", "שבתות"]].forEach(([k, t]) => { const r = S[k + "_rng"]; if (r && r.hi - r.lo > 2) todo.push(`${t} ב־6 שבועות: ${r.hiN.map(shortName).join(", ")} עם ${r.hi}, ${r.loN.map(shortName).join(", ")} עם ${r.lo}. כדאי לאזן בשיבוץ הבא.`); });
+  [["nt", "לילות"], ["sat", "שבתות"]].forEach(([k, t]) => { const r = S[k + "_rng"]; if (r && r.hi - r.lo > 2) todo.push(`${t} ${FAIR_SINCE()}: ${r.hiN.map(shortName).join(", ")} עם ${r.hi}, ${r.loN.map(shortName).join(", ")} עם ${r.lo}. כדאי לאזן בשיבוץ הבא.`); });
   // 8.12 (Nitzan): same quiet tiles as the scheduler's KPI row; a low number turns red; a tiny trend under the label
   const ser = f => W(f), dd2 = days.map(d => ({k: dk(d.d), v: d.uptime})), do2 = days.map(d => ({k: dk(d.d), v: d.outages}));
   const satS = W(w => w.team_score);
@@ -2016,7 +2018,7 @@ function metricsHTML(){
     {k: "cons", l: "חסימות כובדו", v: cb && cb.v, u: "%", ok: v => v === 100, s: W(w => w.cons && w.cons.b)},
     {k: "cons", l: "\"מעדיף שלא\" כובדו", v: cn && cn.v, u: "%", ok: v => v >= 85, s: W(w => w.cons && w.cons.n)},
     {k: "sat", l: satN ? `ציון הצוות · ${satN.v} ציונים` : "ציון הצוות", v: sat && sat.v, u: "", ok: v => v >= 5, s: satS, sub: sat ? `שבוע ${sat.w}${satN && satN.a != null && satN.a > satN.v ? ` · ${satN.a} ענו` : ""}` : ""},
-    {k: "fair", l: "לילות לאדם ב־6 שבועות", v: S.nt_rng ? `${S.nt_rng.lo} עד ${S.nt_rng.hi}` : null, u: "", ok: () => S.nt == null || S.nt <= 2, s: null,
+    {k: "fair", l: "לילות לאדם " + FAIR_SINCE(), v: S.nt_rng ? `${S.nt_rng.lo} עד ${S.nt_rng.hi}` : null, u: "", ok: () => S.nt == null || S.nt <= 2, s: null,
      sub: S.nt_rng ? `הכי הרבה: ${S.nt_rng.hiN.map(shortName).join(", ")}` : ""}];
   const K = [...OPS, ...QUAL];
   const mini = (vals, ok) => { const vs = (vals || []).filter(x => x.v != null).slice(-8); if (vs.length < 2) return "";
@@ -2241,7 +2243,7 @@ function viewAdmin(){
       <button type="button" class="btn pri" id="arun">בנה טיוטה</button><button type="button" class="btn sec" id="aalt" style="width:100%;margin-top:6px">⚖ 3 חלופות</button></div><div id="aout"></div>`;
   }
   if (aTab === "team") {   // 8.12 (Nitzan): the fairness analysis is part of the team tab
-    h += `<div class="sech"><h2>⚖ הוגנות</h2><span>6 שבועות אחרונים</span></div>`;
+    h += `<div class="sech"><h2>⚖ הוגנות</h2><span>${FAIR_SINCE()} · ${LED.weeks.length} שבועות</span></div>`;
     // 23.11: one table, colored against the team average; Shabbat order first; the full board folded
     const nx = W[0], R = core.map(n => ({n, L: ledgerOf(n), H: shabHist(n, nx)}));
     const avg = k => R.length ? R.reduce((a, r) => a + r.L[k], 0) / R.length : 0, A = {nt: avg("nt"), sat: avg("sat"), sh: avg("sh")};
@@ -2724,8 +2726,8 @@ function reviewGuardHTML(){
     if (c.not) who.push(`${c.not} סימנו גם ↓`);
     if (who.length) L.push("מי עוד יכל לקחת: " + who.join(" · ") + ".");
     if (c.fair.length) L.push(`${c.fair.map(([n]) => shortName(n)).join(", ")} ${c.fair.length > 1 ? "פנויים" : "פנוי"}, אבל כבר עשו יותר ${c.night ? "לילות" : "שבתות"} ממך ב־6 השבועות האחרונים, אז לפי ההוגנות זה עבר אליך.`);
-    if (c.night) L.push(`הלילות שלך ב־6 שבועות (כולל השבוע): ${c.my.nt}. ממוצע הצוות: ${c.avg.nt}.${c.my.nt < c.avg.nt ? " אתה מתחת לממוצע, ולכן לילות מגיעים אליך קודם." : ""}`);
-    if (c.shab) L.push(`משמרות שבת שלך ב־6 שבועות: ${c.my.sat}. ממוצע הצוות: ${c.avg.sat}. בשבת מחליט תור ההוגנות ⚖.`);
+    if (c.night) L.push(`הלילות שלך ${FAIR_SINCE()} (כולל השבוע): ${c.my.nt}. ממוצע הצוות: ${c.avg.nt}.${c.my.nt < c.avg.nt ? " אתה מתחת לממוצע, ולכן לילות מגיעים אליך קודם." : ""}`);
+    if (c.shab) L.push(`משמרות שבת שלך ${FAIR_SINCE()} (כולל השבוע): ${c.my.sat}. ממוצע הצוות: ${c.avg.sat}. בשבת מחליט תור ההוגנות ⚖.`);
     if (c.free.length && !c.fair.length) L.push(`${c.free.map(n => shortName(n)).join(", ")} ${c.free.length > 1 ? "היו פנויים" : "היה פנוי"}, אבל השיבוץ הזה שבר הכי מעט בקשות בכל הצוות.`);
     return L.join("<br>"); };
   const t = `<div class="rvsum"><span class="tg st1">↑ ${got}/${prefT}<small>"מעדיף" שקיבלת</small></span><span class="tg st2">↓ ${myL.filter(k => C[k] === 2).length}<small>"מעדיף שלא" ששובצת</small></span><span class="tg st3">⛔ ${myL.filter(k => C[k] === 3).length}<small>חסומות ששובצת</small></span>${offAsk.length ? `<span class="tg st0">🌴 ${offGot.length}/${offAsk.length}<small>ימי חופש שביקשת</small></span>` : ""}</div>
@@ -3061,7 +3063,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "18f9d2f7da06";
+  const BUILD = "39b209d894ec";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
