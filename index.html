@@ -694,7 +694,7 @@ function viewMine(){
       const verdict = diff >= 1 ? `<span class="hi">יותר מהממוצע</span>. בסידורים הבאים יגיעו לך פחות.` : diff <= -1 ? `<span class="lo">פחות מהממוצע</span>. ייתכן שיגיעו לך יותר.` : `בדיוק בממוצע 👍`;
       return `<p class="fl"><b>${label}: ${v}</b> <span class="hint">(בצוות בממוצע ${m.toFixed(0)})</span><br>${verdict}</p>`; };
     h += `<div class="card"><h3>הוגנות · ${LED.weeks.length} השבועות האחרונים</h3>${line("nt", "לילות")}${line("sat", "שבתות")}
-      <p class="hint">לפי הסידורים שפורסמו, גם אם החלפת אחר כך. ככה המערכת מאזנת לילות ושבתות בין כולם.</p></div>`;
+      <p class="hint">לילה או שבת ששובצת אליהם נספרים לך גם אם החלפת אותם. ככה המערכת מאזנת לילות ושבתות בין כולם.</p></div>`;
   }
   // 4. constraints for the open week
   if (FBC && TOKEN && GDOC) {
@@ -1454,7 +1454,7 @@ function mineExtras(){
   let h = "";
   if (LED.weeks.length) h += `<div class="card"><h3>ספר ההוגנות שלי · ${LED.weeks.length} שבועות, לפי הסידור שפורסם</h3>
     <div class="stats s4"><div><b>${L.sh}</b><span>משמרות<br>צוות: ${avg("sh").toFixed(1)}</span></div><div><b>${L.nt}</b><span>לילות<br>צוות: ${avg("nt").toFixed(1)}</span></div><div><b>${L.fri}</b><span>שישי<br>צוות: ${avg("fri").toFixed(1)}</span></div><div><b>${L.sat}</b><span>שבת<br>צוות: ${avg("sat").toFixed(1)}</span></div></div>
-    <p class="hint">שבת = משישי צהריים עד שבת צהריים. "צוות" = ממוצע הצוות הקבוע של אלירן. נספר מה שקיבלת בסידור, גם אם החלפת אחר כך.</p></div>`;
+    <p class="hint">שבת = משישי צהריים עד שבת צהריים. "צוות" = ממוצע הצוות הקבוע של אלירן. לילה או שבת ששובצת אליהם נספרים לך גם אם החלפת אותם.</p></div>`;
   if (FBC && !TOKEN && canVerify()) h += `<p class="hint">כדי לשמור אילוצים ולקבל התראות: ⚙ הגדרות ← אמת אותי בוואטסאפ.</p>`;
   return h;
 }
@@ -3063,7 +3063,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
   try { enc = await (await fetch("data.enc.json", {cache:"no-store"})).json(); }
   catch(e) { lock.hidden = false; msg.textContent = "אין חיבור לאינטרנט. נסו שוב בעוד רגע."; return; }
   // live: look for newer data every 2 minutes; reload quietly unless the person is mid-request
-  const BUILD = "39b209d894ec";
+  const BUILD = "c36fa2fc8d3c";
   const checkBuild = async () => { try { const v = (await (await fetch("version.txt", {cache:"no-store"})).text()).trim(); if (v && BUILD !== "__BUILD" + "__" && v !== BUILD) location.reload(); } catch(e) {} };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
   setInterval(checkBuild, 120000);
